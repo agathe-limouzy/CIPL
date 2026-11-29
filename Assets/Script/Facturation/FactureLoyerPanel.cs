@@ -74,6 +74,7 @@ public class FactureLoyerPanel : MonoBehaviour
     string _autoSomme;   // dernière phrase de règlement auto (suivie tant que non personnalisée)
     string _autoEcheance;// dernière échéance proposée (suivie tant qu'elle n'est pas saisie à la main)
     string _autoLoyer;   // dernier loyer proposé pour la période (suivi tant qu'il n'est pas saisi à la main)
+    TMP_Text _noteLoyer;   // décision du 26/11 : sous « Loyer HT », l'autre loyer quand la facture corrigée et la fiche diffèrent
     string _autoTaux;    // Revue 17 (D5-08, lot 10) : dernier taux de TVA proposé (suivi tant qu'il n'est pas saisi à la main)
     // Revue 17 (avenant de périodicité, lot 16) : dernière provision proposée par liste ("" : la générale), suivie de même.
     readonly Dictionary<string, string> _autoProvisions = new Dictionary<string, string>();
@@ -97,7 +98,7 @@ public class FactureLoyerPanel : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        var rt = GetComponent<RectTransform>() ?? gameObject.AddComponent<RectTransform>();
+        var rt = TryGetComponent(out RectTransform r) ? r : gameObject.AddComponent<RectTransform>();
         UIFactory.Stretch(rt);
         Build();
         gameObject.SetActive(false);
@@ -288,10 +289,12 @@ public class FactureLoyerPanel : MonoBehaviour
         _loyer = Labeled(mo, "Loyer HT (période)");
         SaisieNumerique.Montant(_loyer);   // retour BN2 (04/11) : la virgule aussi
         _loyer.onValueChanged.AddListener(_ => { RefreshMontants(); RefreshEntetePreview(); });
+        _noteLoyer = UIFactory.Text(mo.transform, "", UITheme.Role.Aide, UITheme.TexteSecondaire);
+        _noteLoyer.gameObject.SetActive(false);
         // Provision des charges générales ; les listes spécifiques ont chacune leur
         // ligne juste en dessous (ProvListes), imprimée sous son nom.
         _provisionLabel = UIFactory.Text(mo.transform, "Provision pour charges", UITheme.Role.Libelle, UITheme.TexteSecondaire);
-        _provision = UIFactory.Input(mo.transform, "Provision pour charges");
+        _provision = UIFactory.Input(mo.transform, "");   // 24/11 : pas de libellé répété dans le champ (comme Labeled, B-07)
         SaisieNumerique.Montant(_provision);   // retour BN2 (04/11) : la virgule aussi
         _provision.onValueChanged.AddListener(_ => { RefreshMontants(); RefreshEntetePreview(); });
         _provListesBox = UIFactory.VBox(mo.transform, 6, 0, 0, 0, 0, "ProvListes").transform;
@@ -620,7 +623,7 @@ public class FactureLoyerPanel : MonoBehaviour
         {
             // Revue 17 (D5-10, lot 13) : la confirmation est partagée avec la régularisation et la refacturation.
             FactureElectronique.ConfirmerTransmission(_emailEnvoi.text,
-                () => Finaliser(d, key, emission, correction, pdf, true, parPlateforme, "  Transmise par la plateforme agréée."));
+                () => Finaliser(d, key, emission, correction, pdf, true, parPlateforme, "  Transmission à la plateforme agréée en cours…"));
             return;
         }
 
@@ -819,6 +822,12 @@ public class FactureLoyerPanel : MonoBehaviour
         return f != null && f.saved && partie ? f.provisionMontant : provisionFiche;
     }
 
+    /// Décision du 26/11 (remarque du cas BT7) : la provision d'une liste pour la correction d'une facture partie aux provisions connues
+    /// (`memos` : celles imprimées, D6-07) : la sienne, et 0 pour une liste absente de la facture (ajoutée à la fiche depuis). Avant :
+    /// celle de la fiche, et la correction changeait de total sans rien taper (552 € au lieu de 540 €). `memos` null : la fiche.
+    public static float ProvisionListeProposee(List<MontantListe> memos, string listeId, float fiche)
+        => memos == null ? fiche : memos.Find(m => m.listeId == listeId)?.montant ?? 0f;
+
     /// Décision du 15/11 : la provision générale d'une facture de loyer émise sans provision connue (avant D6-07), retrouvée à partir de
     /// ce qu'elle a imprimé : son HT (montant TTC ÷ (1 + taux)) moins le loyer de sa période et les provisions des listes. Jamais négative.
     /// ponytail: suppose que le loyer de la période n'a pas été retouché à la main sur la facture d'origine ; le champ reste modifiable.
@@ -998,6 +1007,7 @@ public class FactureLoyerPanel : MonoBehaviour
         // révision ou un changement de palier. Recalculé avec la période (RefreshLoyerDefault).
         _autoLoyer = DefaultLoyer();
         _loyer.text = _autoLoyer;
+        RefreshNoteLoyer();
         // Revue 16c (D6-04) : la provision suit la fiche (comme le loyer suit la période) ; celle mémorisée sur la
         // dernière facture ne vaut que pour la correction d'une facture déjà partie (son montant imprimé).
         // Revue 17 (avenant de périodicité, lot 16) : celle de la fiche ramenée à la périodicité de la PÉRIODE affichée
@@ -1064,7 +1074,7 @@ public class FactureLoyerPanel : MonoBehaviour
         foreach (var id in ids)
         {
             UIFactory.Text(_provListesBox, ListesCharges.LibelleProvision(id), UITheme.Role.Libelle, UITheme.TexteSecondaire);
-            var inp = UIFactory.Input(_provListesBox, ListesCharges.LibelleProvision(id));
+            var inp = UIFactory.Input(_provListesBox, "");   // 24/11 : idem (cas BY18)
             SaisieNumerique.Montant(inp);   // retour BN2 (04/11) : la virgule aussi
             // Revue 17 (lot 16) : proposée pour la période affichée (DefaultProvision), et suivie avec elle comme la générale.
             _autoProvisions[id] = DefaultProvision(id);
@@ -1100,8 +1110,7 @@ public class FactureLoyerPanel : MonoBehaviour
         {
             // Décision du 15/11 : sans provision connue sur la facture, celle de la fiche (pas celle mémorisée d'une autre période).
             var memos = corrigee == null || inconnue ? null : corrigee.provisionsListes;
-            var memo = memos?.Find(m => m.listeId == listeId);
-            v = memo != null ? memo.montant : fiche;
+            v = ProvisionListeProposee(memos, listeId, fiche);
         }
         return v.ToString("0.00", CultureInfo.InvariantCulture);
     }
@@ -1444,9 +1453,31 @@ public class FactureLoyerPanel : MonoBehaviour
         RefreshPlateforme();   // le SIRET affiché décide de la plateforme (lot 13 : case retard et e-mail aussi, une fois _acheteurCession posé)
     }
 
-    // Loyer HT proposé pour la période et l'année choisies (voir Loyers.MontantPeriode).
+    // Loyer HT proposé pour la période et l'année choisies (voir Loyers.MontantPeriode) ; en correction, celui de la facture (LoyerPropose).
     string DefaultLoyer()
-        => Loyers.MontantPeriode(_loc, PeriodeAnnee(), PeriodeChoisie()).ToString("0.00", CultureInfo.InvariantCulture);
+        => LoyerPropose(_loc, Corrigee(), Loyers.MontantPeriode(_loc, PeriodeAnnee(), PeriodeChoisie())).ToString("0.00", CultureInfo.InvariantCulture);
+
+    /// Décision du 26/11 (remarque du cas BT7 : « si le loyer est à 500 et que j'ai mis 400, il faut que ça m'affiche 400 ») : la
+    /// correction d'une facture partie repart du loyer ÉCRIT sur elle (`loyerHT` ; 0 = inconnu), même s'il n'est pas celui de la
+    /// fiche, comme la provision (D6-07) et le taux (D5-08). Sauf quand un départ a changé ce qui est dû pour sa période
+    /// (DepartLocataire.LoyerACorriger : prorata, période après le départ) : le loyer dû, comme avant. Avant : toujours le loyer de
+    /// la fiche (500 proposés pour une facture partie à 400 : la correction changeait le total sans rien taper).
+    public static float LoyerPropose(Locataire loc, FactureEtat corrigee, float du)
+        => corrigee != null && corrigee.loyerHT > 0f && !DepartLocataire.LoyerACorriger(loc, corrigee) ? corrigee.loyerHT : du;
+
+    /// Décision du 26/11 : sous le champ, l'autre loyer quand la facture corrigée et la fiche ne disent pas le même.
+    void RefreshNoteLoyer()
+    {
+        if (_noteLoyer == null) return;
+        var c = Corrigee();
+        float du = _loc == null ? 0f : Loyers.MontantPeriode(_loc, PeriodeAnnee(), PeriodeChoisie());
+        bool ecart = c != null && c.loyerHT > 0f && Mathf.Abs(c.loyerHT - du) > 0.01f;
+        if (ecart)
+            _noteLoyer.text = LoyerPropose(_loc, c, du) == du
+                ? $"Sur la facture d'origine : {c.loyerHT.ToString("N2", FacturePdfService.FrCulture)} €."
+                : $"Loyer de la facture d'origine. D'après la fiche, pour cette période : {du.ToString("N2", FacturePdfService.FrCulture)} €.";
+        _noteLoyer.gameObject.SetActive(ecart);
+    }
 
     int PeriodeChoisie()
     {
@@ -1471,6 +1502,7 @@ public class FactureLoyerPanel : MonoBehaviour
         string def = DefaultLoyer();
         if (_loyer.text == _autoLoyer) _loyer.text = def;   // déclenche RefreshMontants
         _autoLoyer = def;
+        RefreshNoteLoyer();
     }
 
     // Date d'envoi de la facture en cours de saisie, d'après l'échéance affichée.
@@ -1535,7 +1567,8 @@ public class FactureLoyerPanel : MonoBehaviour
         string repris = FactureEmission.NumeroRepris(_loc, CleLoyer(), PeriodiciteChoisie().ToString());
         if (_numeroPrefixe != null && _numeroId != null)
             FactureEmission.AfficherNumero(_numeroAide, _numeroPrefixe, _numeroId, repris, NumeroPrefixe(fmt, d), _loc.factureSeq,
-                                           "N° de facture — repris : cette période a déjà ce numéro", ref _idGarde);
+                                           "N° de facture — repris : cette période a déjà ce numéro", ref _idGarde,
+                                           FactureEmission.NumeroRefuse(_loc, CleLoyer(), PeriodiciteChoisie().ToString()));
         RefreshEntetePreview();
     }
 

@@ -255,7 +255,7 @@ public static class DepartLocataire
         return $"« {l.libelle} » (n° {l.numero}) est déjà parti chez le locataire, mais sa période commence après le départ "
             + $"(dernier jour de location : {s:dd/MM/yyyy}) : rien n'y est dû. Il repassera « Hors bail » et sortira des créances.\n\n"
             + reglement
-            + "\n\nSi ensuite le départ est annulé, ce loyer revient de lui-même dans son état (sauf si un avoir l'a annulé). "
+            + "\n\nSi ensuite le départ est annulé, ce loyer revient de lui-même dans son état (sauf si un avoir l'a annulé : il sera à refaire, avec un nouveau numéro). "
             + "S'il est repoussé et que ce loyer revient dans le suivi, cliquez son état et remettez-le "
             + $"« {(l.statut == "Paye" ? "Payé" : "Envoyé")} » : « Refaire » sera refusé, il garde son numéro et le PDF reçu par le locataire.";
     }

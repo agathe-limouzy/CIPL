@@ -14,6 +14,11 @@ public static class BatimentEtatHelper
     {
         // Revue 17 (D7a-10, lot F) : l'état se lit sur les locataires en place (un locataire parti ou archivé ne met plus le
         // bâtiment « en retard », et un bâtiment que tous ont quitté est vacant).
+        // Décision du 29/11 : la couleur de la carte suit la même règle que l'onglet du bâtiment (Notifications, lue sur « À traiter ») :
+        // rouge dès qu'une action est en retard (facture, révision, objectif…), orange dès qu'une arrive. Avant : la révision seule.
+        var n = bp == null ? NiveauNotif.Aucun : Notifications.PourBatiment(HomeAlertCollector.Collect(new[] { bp }), bp.listLocataire);
+        if (n == NiveauNotif.Retard) return BatimentEtat.Retard;
+        if (n == NiveauNotif.AVenir) return BatimentEtat.Bientot;
         var enPlace = bp == null ? null : System.Linq.Enumerable.ToList(BatimentPrefab.EnPlace(bp.listLocataire));
         if (enPlace == null || enPlace.Count == 0)
             return BatimentEtat.Vacant;   // bâtiment sans locataire = lot vide

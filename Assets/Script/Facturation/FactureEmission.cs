@@ -42,6 +42,12 @@ public static class FactureEmission
         /// Non null : l'émission est refusée (numéro déjà porté par une autre facture du locataire, revue 16c D4-04) ;
         /// le panneau l'affiche et s'arrête.
         public string Refus;
+        /// Décision du 24/11 : vrai pour une facture refusée par la plateforme et jamais partie (« en attente d'envoi ») : son numéro
+        /// peut être changé (NumeroRefuse, AfficherNumero).
+        public bool NumeroModifiable;
+        /// Décision du 26/11 : vrai pour un loyer parti, retiré du suivi, annulé par un avoir, puis de nouveau dû (ARefaireApresAvoir) :
+        /// la facture est NEUVE (numéro suivant, fichier à part), sur une ligne vierge (FacturationSuivi.RepartirApresAvoir).
+        public bool Refaite;
     }
 
     /// Les chiffres de fin de l'ID saisi (« 047 » → 47, « A12 » → 12 ; 0 sans chiffres) : la séquence ne doit
@@ -66,7 +72,10 @@ public static class FactureEmission
         // Revue 17 (D4-02, décision du 05/11) : une ligne « remise » (un numéro et un PDF, mais un statut vide ou « À faire » :
         // préparée puis remise en automatique) n'est jamais partie : refaite, elle reprend son numéro et son fichier, comme une
         // facture en attente d'envoi (avant : un numéro neuf, et l'ancien laissait un trou dans la numérotation).
-        bool remise = !dejaEmise && !string.IsNullOrEmpty(existante?.numero) && !string.IsNullOrEmpty(existante?.pdfPath);
+        // Décision du 26/11 (cas BS12) : parti, retiré du suivi, annulé par un avoir, puis de nouveau dû : une facture NEUVE ; ni remise
+        // (elle reprendrait le numéro et le fichier de la facture annulée), ni refusée.
+        bool annulee = ARefaireApresAvoir(loc, existante);
+        bool remise = !dejaEmise && !annulee && !string.IsNullOrEmpty(existante?.numero) && !string.IsNullOrEmpty(existante?.pdfPath);
         dejaEmise |= remise;
 
         // Une facture PRÉPARÉE mais jamais expédiée se remplace, elle ne se corrige
@@ -81,17 +90,23 @@ public static class FactureEmission
 
         int x = correction ? existante.corrections + 1 : 0;
 
+        // Décision du 24/11 (cas BT35) : refusée par la plateforme et jamais partie, la facture peut changer de numéro (Super PDP refuse
+        // un numéro qu'il connaît déjà : « Refaire » reprenait le même, et le refus revenait). Un autre numéro que le sien se traite
+        // comme celui d'une facture neuve : contrôle D4-04, séquence avancée. Le même numéro : réécriture, comme avant.
+        bool refusee = jamaisPartie && !remise && existante.plateformeEtat == "refusee";
+        bool numeroChange = refusee && !string.IsNullOrEmpty(numeroPropose) && numeroPropose != existante.numero;
+
         string numero = numeroPropose;
-        string numeroBase = dejaEmise && !string.IsNullOrEmpty(existante.numero) ? existante.numero : numeroPropose;
-        if (dejaEmise && !string.IsNullOrEmpty(existante.numero))
+        string numeroBase = dejaEmise && !numeroChange && !string.IsNullOrEmpty(existante.numero) ? existante.numero : numeroPropose;
+        if (dejaEmise && !numeroChange && !string.IsNullOrEmpty(existante.numero))
             numero = correction ? existante.numero + $" corrigée({x})" : existante.numero;
 
         // Revue 17 (lot 6b, décision du 09/11) : un loyer parti puis retiré du suivi (marqueur) ne se refait pas : refus commun aux
         // quatre formulaires (et à NumeroRepris / SeraUneCorrection), avant toute autre règle.
-        string refus = RefusRetire(existante);
+        string refus = RefusRetire(loc, existante);
         // Revue 16c (D4-04) : un numéro déjà porté par une AUTRE facture du locataire (ID saisi à la main) est refusé.
         // Revue 17 (D4-02) : une ligne remise garde le sien (numéro et PDF), même sans statut.
-        if (refus == null && !dejaEmise && !string.IsNullOrEmpty(numeroPropose) && loc?.facturesEtat != null)
+        if (refus == null && (!dejaEmise || numeroChange) && !string.IsNullOrEmpty(numeroPropose) && loc?.facturesEtat != null)
             foreach (var autre in loc.facturesEtat)
                 if (autre.key != key && autre.numero == numeroPropose && (!string.IsNullOrEmpty(autre.statut) || !string.IsNullOrEmpty(autre.pdfPath)))
                 {
@@ -120,10 +135,15 @@ public static class FactureEmission
         {
             Refus = refus,
             Correction = correction,
-            Reecriture = jamaisPartie,
+            Reecriture = jamaisPartie && !numeroChange,
+            NumeroModifiable = refusee,
             NumeroCorrection = x,
             NumeroFacture = numero,
-            SuffixeFichier = correction ? $"-corrigee{x}" : "",
+            Refaite = annulee,
+            // Le PDF d'un loyer porte le nom de sa période : « -refaite » laisse en place celui de la facture annulée, et suit les
+            // corrections et les réécritures de la facture neuve.
+            // ponytail: une seconde annulation par avoir de la même période réécrirait « -refaite » ; numéroter si cela arrive.
+            SuffixeFichier = (annulee || (existante?.pdfPath ?? "").Contains("-refaite") ? "-refaite" : "") + (correction ? $"-corrigee{x}" : ""),
             NumeroBase = numeroBase,
             NumeroFichier = (numeroBase ?? "").Replace('/', '-').Replace('\\', '-').Trim(),
         };
@@ -138,6 +158,20 @@ public static class FactureEmission
         => rec == null || !rec.retireApresEnvoi ? null
          : $"« {rec.libelle} » est parti chez le locataire avant d'être retiré du suivi : ne le refaites pas, son numéro et le PDF reçu "
          + "seraient écrasés. Si le départ est annulé ou repoussé, cliquez son état et remettez-le « Envoyé » ou « Payé ».";
+
+    /// Décision du 26/11 (cas BS12) : le même refus, sauf pour un loyer annulé par un avoir et de nouveau dû : lui se refait.
+    public static string RefusRetire(Locataire loc, FactureEtat rec) => ARefaireApresAvoir(loc, rec) ? null : RefusRetire(rec);
+
+    /// Décision du 26/11 (cas BS12 : « comme la facture a été annulée par un avoir il faut la refaire ») : un loyer parti chez le
+    /// locataire, retiré du suivi (`retireApresEnvoi`), annulé par un avoir PARTI qui le cite (`factureCitee`), et dont la période
+    /// n'est plus après le départ (annulé ou repoussé) : la facture d'origine est annulée, la période est due. « Refaire » émet une
+    /// facture neuve (Preparer : numéro suivant, fichier « -refaite » ; Enregistrer : FacturationSuivi.RepartirApresAvoir). Avant :
+    /// refus, avec le conseil de la remettre « Envoyé » ou « Payé », qui faisait revivre une facture annulée. Tant que le départ
+    /// tient, la ligne reste « Hors bail », sans action ; avec un avoir seulement préparé, le refus reste.
+    public static bool ARefaireApresAvoir(Locataire loc, FactureEtat rec)
+        => rec != null && rec.retireApresEnvoi && loc?.facturesEtat != null
+           && loc.facturesEtat.Exists(a => a != null && a.factureCitee == rec.key && FacturationSuivi.Partie(loc, a.key))
+           && !DepartLocataire.PeriodeApresDepart(loc, rec);
 
     /// Revue 17 (D6-04, décision du 05/11) : vrai si émettre cette clé fera une correction (« corrigée(X) », envoyée tout de suite) :
     /// la règle de Preparer elle-même (facture émise avec son PDF, et pas en attente d'envoi), lue par le titre « (correction) » et
@@ -163,7 +197,15 @@ public static class FactureEmission
     public static string NumeroRepris(Locataire loc, string key, string periodicite = null)
     {
         var d = Preparer(loc, key, null, periodicite);
-        return d.Refus == null && (d.Correction || d.Reecriture) && !string.IsNullOrEmpty(d.NumeroFacture) ? d.NumeroFacture : null;
+        return d.Refus == null && !d.NumeroModifiable && (d.Correction || d.Reecriture) && !string.IsNullOrEmpty(d.NumeroFacture) ? d.NumeroFacture : null;
+    }
+
+    /// Décision du 24/11 : le numéro d'une facture refusée par la plateforme et jamais partie (« en attente d'envoi »), sinon null. La
+    /// ligne « N° de facture » le propose, modifiable (AfficherNumero) ; NumeroRepris rend alors null. Lecture seule.
+    public static string NumeroRefuse(Locataire loc, string key, string periodicite = null)
+    {
+        var d = Preparer(loc, key, null, periodicite);
+        return d.Refus == null && d.NumeroModifiable && !string.IsNullOrEmpty(d.NumeroFacture) ? d.NumeroFacture : null;
     }
 
     /// Revue 17 (2c, décision du 06/11) : la ligne « N° de facture » des quatre formulaires (BuildNumeroRow : l'aide, puis
@@ -172,9 +214,18 @@ public static class FactureEmission
     /// tapé avant le numéro repris, mis de côté dans `idGarde`, ou l'ID chargé, sinon la séquence). Avant : la ligne proposait le
     /// numéro suivant de la séquence, que l'émission n'imprimait pas.
     public static void AfficherNumero(TMP_Text aide, TMP_Text prefixe, TMP_InputField id, string repris, string prefixeNeuf,
-                                      int seq, string aideRepris, ref string idGarde)
+                                      int seq, string aideRepris, ref string idGarde, string refuse = null)
     {
         if (repris != null) { if (idGarde == null) idGarde = id.text ?? ""; id.text = ""; }
+        // Décision du 24/11 : `refuse` = le numéro d'une facture refusée par la plateforme et jamais partie (NumeroRefuse). L'ID reste
+        // modifiable et reçoit le sien (si le préfixe du jour est encore celui du numéro, sinon la séquence) ; l'ID tapé avant est mis
+        // de côté, comme pour un numéro repris.
+        else if (refuse != null)
+        {
+            if (idGarde == null) { idGarde = id.text ?? ""; id.text = ""; }
+            if (string.IsNullOrWhiteSpace(id.text) && !string.IsNullOrEmpty(prefixeNeuf) && refuse.StartsWith(prefixeNeuf, System.StringComparison.Ordinal))
+                id.text = refuse.Substring(prefixeNeuf.Length);
+        }
         else if (idGarde != null) { id.text = idGarde; idGarde = null; }
         if (repris == null && string.IsNullOrWhiteSpace(id.text)) id.text = Mathf.Max(1, seq).ToString("D3");
         id.interactable = repris == null;
@@ -183,7 +234,10 @@ public static class FactureEmission
         // Revue 17 (2c, décision du 06/11) : grisé comme « (repris) » à côté et les lignes grisées du suivi (TexteSecondaire, la
         // couleur des libellés, ne se distinguait pas d'un numéro modifiable).
         prefixe.color = repris != null ? UITheme.TexteExemple : UITheme.TextePrincipal;
-        if (aide != null) aide.text = repris != null ? aideRepris : "N° de facture  =  format  +  ID locataire";
+        if (aide != null)
+            aide.text = repris != null ? aideRepris
+                      : refuse != null ? $"N° de facture — refusé par la plateforme : vous pouvez changer l'ID (suivant : {Mathf.Max(1, seq):D3})"
+                      : "N° de facture  =  format  +  ID locataire";
     }
 
     /// Étape 2 — met le suivi à jour après une génération réussie.
@@ -208,8 +262,12 @@ public static class FactureEmission
         if (decision.Correction)
         {
             FacturationSuivi.MarquerCorrige(loc, key, libelle, pdfPath, montant, echeanceISO, ribId, RibNom(ribId));
-            return $"{nomLisible} corrigée ({decision.NumeroCorrection}) enregistrée.";
+            return $"{nomLisible} corrigé{E(nomLisible)} ({decision.NumeroCorrection}) enregistré{E(nomLisible)}.";
         }
+
+        // Décision du 26/11 (cas BS12) : la facture neuve d'un loyer annulé par un avoir repart d'une ligne vierge ; l'avoir garde ce
+        // qu'il a à rendre.
+        if (decision.Refaite) FacturationSuivi.RepartirApresAvoir(loc, key);
 
         // Remplace la ligne : PDF, montant, échéance et statut sont réécrits. Sur une
         // facture jamais partie, c'est exactement l'effet voulu — la nouvelle version
@@ -239,7 +297,7 @@ public static class FactureEmission
         // se contredisait elle-même, alors que le mail était bien parti.
         string basse = string.IsNullOrEmpty(messagePremiereEmission)
             ? (decision.Reecriture
-                ? $"{nomLisible} remplacée (même numéro)"
+                ? $"{nomLisible} remplacé{E(nomLisible)} (même numéro)"
                 : $"{nomLisible} enregistrée (PDF)")
             : messagePremiereEmission;
 
@@ -248,6 +306,12 @@ public static class FactureEmission
             ? basse
             : basse + " — rien n'a été envoyé, la ligne reste « en attente d'envoi ».";
     }
+
+    /// 24/11 : l'accord des messages : « Décompte de sortie corrigé (1) enregistré » (avant : « corrigée … enregistrée »). Les autres
+    /// noms (« Facture de … », « Régularisation », « Refacturation ») sont féminins.
+    // ponytail: deux noms masculins (« Décompte… », et « Avoir » depuis le 26/11) ; un troisième → passer le genre en paramètre.
+    static string E(string nomLisible)
+        => nomLisible != null && (nomLisible.StartsWith("Décompte", System.StringComparison.Ordinal) || nomLisible == "Avoir") ? "" : "e";
 
     /// Revue 17 (D4-06, coutures) : les AUTRES lignes d'une même facture (régularisation regroupée : une ligne par liste ; refacturation
     /// de plusieurs charges : une par charge) reçoivent ce que reçoit la ligne porteuse (Enregistrer) : le PDF, l'échéance, le RIB et le

@@ -165,6 +165,12 @@ public class CloudTests
         Assert.That(RegleVerrou.Detenteurs(verrous, "auterive", new HashSet<string> { "tereva" }), Is.Null);
         Assert.That(RegleVerrou.Marque("Odile"), Is.EqualTo(" <color=#BA7517><b>· Odile</b></color>"));
         Assert.That(RegleVerrou.Marque(null), Is.Empty);
+        // Tests du 28/11 (BV20) : sur la ligne d'un locataire, la marque est en tête de la seconde ligne (plus coupée avec le nom).
+        Assert.That(RegleVerrou.MarqueLigne("Odile") + "Lot 2 · 50 m²", Is.EqualTo("<color=#BA7517><b>Odile y travaille</b></color> · Lot 2 · 50 m²"));
+        Assert.That(RegleVerrou.MarqueLigne(null), Is.Empty);
+        string ecriture = System.IO.File.ReadAllText(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Script", "Cloud", "EcritureCloud.cs"));
+        StringAssert.Contains("bool enTete = type == \"locataire\" && fiche.GetComponent<VerticalLayoutGroup>() != null;", ecriture, "le bandeau d'un locataire entre dans la mise en page");
+        StringAssert.Contains("AddComponent<BandeauBatiment>().vueLocataire = fiche.transform.Find(\"VueLocataire\")", ecriture, "le bandeau du bâtiment se cache sur la fiche d'un locataire");
     }
 
     [Test]

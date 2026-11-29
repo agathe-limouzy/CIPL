@@ -19,6 +19,11 @@ public static class FermetureGuard
 {
     private static bool _quitterConfirme;
 
+    /// BQ5 (28/11) : ce que la fermeture décide, dans le journal de CIPL (Player.log). La version d'essai s'était fermée en plein envoi
+    /// de factures sans laisser aucune trace de sa décision.
+    static void Journal(string quoi) => Debug.Log("[Fermeture] " + quoi
+        + $" (envoi groupé={FactureEnvoiAuto.EnCours}, verrou d'envoi={EcritureCloud.EnvoiEnCours}, transmission={FactureElectronique.EnCours}, enregistrement={EcritureCloud.EnregistrementEnCours}, confirmée={_quitterConfirme})");
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Init()
     {
@@ -49,13 +54,15 @@ public static class FermetureGuard
     /// Revue 17 (D8-03) : un envoi de factures est en cours : le verrou d'envoi tenu sur le cloud, l'e-mail d'un formulaire de facture
     /// en train de partir (FactureEmission.EnvoisEnCours, Revue 17 D4-07, hors cloud aussi), ou l'envoi groupé du lancement (hors cloud
     /// aussi). Quitter au milieu laisserait une facture partie sans son « Envoyé » (elle repartirait au lancement suivant) ou sans son enregistrement.
-    public static bool EnvoiEnCours => EcritureCloud.EnvoiEnCours || FactureEnvoiAuto.EnCours;
+    /// Décision du 29/11 : ou une transmission à Super PDP en vol (FactureElectronique.EnCours) : la dernière facture d'un envoi part avant la fermeture.
+    public static bool EnvoiEnCours => EcritureCloud.EnvoiEnCours || FactureEnvoiAuto.EnCours || FactureElectronique.EnCours;
 
     /// Quitte sans repasser par la garde (revue 16c, D8-04 : la croix redemandait la confirmation), après l'enregistrement
     /// cloud encore en vol s'il y en a un (D8-03 : il était perdu sans un mot) et après l'envoi de factures en cours (Revue 17, D8-03),
     /// puis après une dernière passe d'envoi des documents (Revue 17, D2-03, lot D).
     public static void QuitterSansGarde()
     {
+        Journal("QuitterSansGarde");
         _quitterConfirme = true;
         bool envoi = EnvoiEnCours;
         if (!EcritureCloud.EnregistrementEnCours && !envoi) { QuitterApresDocuments(); return; }
@@ -82,6 +89,7 @@ public static class FermetureGuard
     /// Quitte après la dernière passe des documents (DocumentsCloud.Terminer : 15 s au plus, puis `ensuite` une seule fois).
     static async void QuitterApresDocuments()
     {
+        Journal("QuitterApresDocuments");
         if (!DernierePasse()) { Application.Quit(); return; }
         UndoToast.Instance?.ShowInfo("Envoi des documents…");
         await Task.Yield();   // jamais Application.Quit pendant wantsToQuit (AutoriserFermeture) : Unity annulerait cette fermeture-là
@@ -100,6 +108,7 @@ public static class FermetureGuard
             if (EcritureCloud.EnregistrementEnCours) { try { await EcritureCloud.Attendre(); } catch (System.Exception) { /* déjà signalé */ } }
             else await Task.Delay(200);
         }
+        Journal("attente finie");
         action?.Invoke();
     }
 
@@ -188,6 +197,7 @@ public static class FermetureGuard
         var enEdition = NomsEnEdition();
         var enAttente = EcritureCloud.NomsEnAttente();
         bool envoi = EnvoiEnCours;
+        Journal($"croix de CIPL : {enEdition.Count} fiche(s) en saisie, {enAttente.Count} en attente de connexion");
         if (enEdition.Count == 0 && enAttente.Count == 0 && !envoi)
         {
             ConfirmDialog.Instance.Show("Quitter l'application", "Voulez-vous vraiment quitter ?", quitter, "Quitter");
@@ -199,6 +209,15 @@ public static class FermetureGuard
 
     private static bool AutoriserFermeture()
     {
+        Journal("demande de fermeture (croix de Windows, Alt+F4 ou Application.Quit)");
+        // BQ5 (28/11) : une fermeture déjà confirmée qui ATTEND encore un envoi de factures ou un enregistrement ne laisse pas passer une
+        // nouvelle demande (second clic sur la croix, Alt+F4) : avant, elle fermait CIPL au milieu de l'envoi. L'attente en cours
+        // (QuandTermine) fermera à la fin.
+        if (_quitterConfirme && (EcritureCloud.EnregistrementEnCours || EnvoiEnCours))
+        {
+            UndoToast.Instance?.ShowInfo("Envoi des factures en cours, fermeture à la fin de l'envoi…");
+            return false;
+        }
         if (_quitterConfirme) return true;
 
         var enEdition = NomsEnEdition();

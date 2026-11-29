@@ -128,7 +128,10 @@ public class LoyerSummaryUI : MonoBehaviour
         Set(_ttcHors, $"{Montants.F(perHT * TVA, "N2")} € / {labelP}");
         Set(txtLoyerPeriodeHT, $"{Montants.F(perHTCharge, "N2")} € / {labelP}");
         Set(txtLoyerPeriodeTTC, $"{Montants.F(perHTCharge * TVA, "N2")} € / {labelP}");
-        if (_rowAvecCharge != null) _rowAvecCharge.SetActive(aCharges);
+        // 24/11 (cas BZ8) : une fois le tableau compact construit (BuildCompact, plus bas), il remplace cette rangée du prefab : elle
+        // n'est plus rallumée. Avant : chaque rafraîchissement suivant (« Sauvegarder » de la fiche) la faisait revenir sous le tableau,
+        // « Loyer HT (charges comprises) : », en double.
+        if (_rowAvecCharge != null) _rowAvecCharge.SetActive(aCharges && !_compactBuilt);
 
         // Récap lecture seule (demande / mois facturés / révision / régularisation)
         EnsureRecapBuilt();

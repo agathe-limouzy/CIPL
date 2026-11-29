@@ -59,6 +59,12 @@ public static class RegleVerrou
     public static string Marque(string prenoms) =>
         string.IsNullOrEmpty(prenoms) ? "" : $" <color=#BA7517><b>· {prenoms}</b></color>";
 
+    /// Tests du 28/11 (BV20) : sur la ligne d'un locataire, qui y travaille se lit EN TÊTE de la seconde ligne
+    /// (« agathe y travaille · Lot 2 · 50 m² ») : collée au nom, la marque était la première chose coupée par « … » dans une
+    /// liste étroite ; en tête, c'est le lot et la surface qui cèdent la place.
+    public static string MarqueLigne(string prenoms) =>
+        string.IsNullOrEmpty(prenoms) ? "" : $"<color=#BA7517><b>{prenoms} y travaille</b></color> · ";
+
     /// Onglet d'un bâtiment : qui y modifie quelque chose, le bâtiment ou l'un de ses
     /// locataires (décision du 14/10 : les onglets des locataires sont masqués). null : personne.
     public static string Detenteurs(System.Collections.Generic.IEnumerable<(string type, string id, string nom)> verrous,

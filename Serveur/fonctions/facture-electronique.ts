@@ -50,9 +50,12 @@ async function refus(r: Response | null) {
 type Ligne = Record<string, any>;
 
 // Ventilation TTC par taux de TVA d'une facture transmise (GET en16931 : `vat_break_down`), pour « Encaissée ».
+// Tests du 24/11 (BS14) : une réponse non OK est RENDUE telle quelle (null sans réseau) et classée par `refus` : une facture
+// introuvable chez Super PDP (404) est un refus nommé, la tournée de CIPL continue (D5-04). Avant, tout échec de cette lecture
+// valait « indisponible » : CIPL y voyait une panne et arrêtait la tournée de tous les locataires suivants, à chaque lancement.
 async function ventilation(auth: Record<string, string>, id: string) {
   const r = await fetch(`${API}/v1.beta/invoices/${encodeURIComponent(id)}?format=en16931`, { headers: auth }).catch(() => null);
-  if (!r?.ok) return null;
+  if (!r?.ok) return r ?? null;
   const f: Ligne | null = await r.json().catch(() => null);
   // La réponse est l'enveloppe de la facture (id, direction, events…) : le modèle EN 16931 est dans `en_invoice`.
   const vb = (f?.en_invoice ?? f)?.vat_break_down;
@@ -94,8 +97,10 @@ async function jeton(lien: Ligne): Promise<{ jeton?: string; refus?: string; err
 Deno.serve(async (req) => {
   // Revue 17 (D1-11) : la réservation plateformes_envois prise par « envoyer », rendue par le catch général si une exception suit.
   let liberer: (() => PromiseLike<unknown>) | null = null;
+  let actionRecue = "";   // 26/11 (cas BR5) : pour la phrase du catch général
   try {
     const { action, entreprise, cle, facture, pdf, id, montant, date } = await req.json();
+    actionRecue = String(action ?? "");
     const utilisateur = createClient(URL_PROJET, Deno.env.get("SUPABASE_ANON_KEY")!,
       { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
 
@@ -206,7 +211,7 @@ Deno.serve(async (req) => {
           // (MDT-224, `value_percent`). La ventilation vient de la facture telle que Super PDP la connaît ; le montant
           // reçu (partiel, ou négatif pour une annulation) est réparti au prorata des taux, au centime près.
           const v = await ventilation(auth, idFacture);
-          if (!v) return json({ ok: false, refus: "indisponible", erreur: "Super PDP n'a pas rendu la facture (GET en16931)" });
+          if (!Array.isArray(v)) return await refus(v);   // injoignable, 5xx, 403, 429 : « indisponible » ; 404 : refus nommé
           if (!v.length) return json({ ok: false, refus: "refusee", erreur: "facture sans ventilation TVA chez Super PDP (en_invoice.vat_break_down)" });
           const m = Number(montant), total = v.reduce((s, b) => s + b.ttc, 0);
           const quand = String(date ?? new Date().toISOString().slice(0, 10));
@@ -303,6 +308,11 @@ Deno.serve(async (req) => {
     // Revue 17 (D1-11) : JSON illisible, PDF pas en base64, acheteur absent… après la réservation : sans la rendre,
     // tout réessai recevait 10 min « transmission déjà en cours sur un autre poste ».
     if (liberer) await liberer();
-    return json({ ok: false, refus: "erreur", erreur: String((e as Error)?.message ?? e) }, 500);
+    // 26/11 (cas BR5, décision « Message simple ») : CIPL affiche cette phrase (« Refus de la facture électronique : … ») ; le détail
+    // technique va au journal de la fonction. Avant : le texte brut de l'exception (« Cannot set properties of undefined… »).
+    console.error("[facture-electronique]", actionRecue, e);
+    return json({ ok: false, refus: "erreur", erreur: actionRecue === "envoyer"
+      ? "Facture non transmise : erreur du serveur (facture illisible ou service injoignable)."
+      : "Erreur du serveur : réessayez dans un moment." }, 500);
   }
 });

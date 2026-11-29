@@ -551,6 +551,13 @@ public static class FactureElectronique
 
     /// Locataires dont les factures sont en cours de transmission sur ce poste (un seul traitement à la fois).
     static readonly HashSet<string> _enCours = new HashSet<string>();
+    /// Tests du 28/11 (BT15) : une transmission de ce locataire est en vol (Rattraper, tournée) : elle enregistrera sa fiche en finissant.
+    /// Lu par l'envoi groupé, qui attend avant de réserver la facture suivante du même locataire (FactureEnvoiAuto.EnvoyerUne).
+    public static bool EnCoursPour(Locataire loc) => loc != null && _enCours.Contains(loc.id);
+    /// Décision du 29/11 : une transmission à Super PDP est en vol sur ce poste (Rattraper après un envoi ou un paiement, tournée du
+    /// lancement). La fermeture l'attend (FermetureGuard.EnvoiEnCours) : avant, la dernière facture d'un envoi restait « À transmettre »
+    /// et ne repartait qu'au lancement suivant. Rattraper et la tournée retirent toujours leur locataire (finally).
+    public static bool EnCours => _enCours.Count > 0;
 
     // Retour BN9 (04/11) : juste après sa transmission, Super PDP n'a pas encore lu la facture (pas de ventilation TVA) et
     // refuse son « Encaissée » (« facture sans ventilation TVA ») ; une correction de facture payée déclenchait ce refus à

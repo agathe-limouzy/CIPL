@@ -178,7 +178,10 @@ public class LotCTests
             string s = Src("Facturation/" + p + ".cs");
             StringAssert.Contains("FacturationSuivi.PoserAcheteur(_loc, key, ", s, p + " : Finaliser pose l'acheteur et le destinataire");
             StringAssert.Contains("dest ?? _emailEnvoi.text", s, p + " : l'adresse réellement envoyée d'abord");
-            StringAssert.Contains("$\" et envoyée à {dest}\", dest)", s, p + " : l'envoi immédiat passe l'adresse envoyée");
+            StringAssert.Contains(p == "FactureDepotPanel" ? "$\" et {(_sortie ? \"envoyé\" : \"envoyée\")} à {dest}\", dest)"
+                                  : p == "FactureRefacPanel" ? "$\" et {(d.ttc < -0.005f ? \"envoyé\" : \"envoyée\")} à {dest}\", dest)"   // 26/11 : un avoir au masculin
+                                  : "$\" et envoyée à {dest}\", dest)",
+                                  s, p + " : l'envoi immédiat passe l'adresse envoyée");
         }
         foreach (var p in new[] { "FactureRegulPanel", "FactureRefacPanel", "FactureDepotPanel" })
         {
@@ -295,7 +298,7 @@ public class LotCTests
         Assert.That(r.Reecriture, Is.True);
         Assert.That(r.NumeroFacture, Is.EqualTo("2027/01001"));
 
-        StringAssert.Contains("if (FactureEmission.RefusRetire(ligneCiblee) is string retire) { ConfirmDialog.Erreur(retire); return; }",
+        StringAssert.Contains("if (FactureEmission.RefusRetire(_loc, ligneCiblee) is string retire) { ConfirmDialog.Erreur(retire); return; }",
             Src("Facturation/LocataireSuiviInline.cs"), "« Refaire » refuse au centre avant d'ouvrir le formulaire");
     }
 
@@ -1201,7 +1204,7 @@ public class LotCTests
             Assert.That(decision, Is.GreaterThan(0), p);
             Assert.That(transmettre, Is.GreaterThan(decision).And.LessThan(confirmer), p + " : la branche « Transmettre ? » lit la décision prise une fois");
             Assert.That(confirmer, Is.LessThan(adresse), p + " : avant le contrôle de l'adresse e-mail (par la plateforme seule, pas besoin d'adresse)");
-            StringAssert.Contains("true, parPlateforme, \"  Transmise par la plateforme agréée.\"));", s, p + " : Finaliser enregistre « Envoyé » sans e-mail");
+            StringAssert.Contains("true, parPlateforme, \"  Transmission à la plateforme agréée en cours…\"));", s, p + " : Finaliser enregistre « Envoyé » sans e-mail");
             // Décision du 14/11 : la régularisation a un second envoi, celui du décompte à 0 € (EnvoyerDecompte, jamais par la plateforme).
             Assert.That(s.Split(new[] { "EmailService.Envoyer(" }, StringSplitOptions.None).Length - 1, Is.EqualTo(p.Contains("Regul") ? 2 : 1), p + " : un seul envoi d'e-mail de facture, celui du PDF (EnvoyerPuisFinaliser)");
         }
@@ -1268,5 +1271,249 @@ public class LotCTests
             Assert.That(s.Split(new[] { "MentionTva.Enregistrer(" }, StringSplitOptions.None).Length - 1, Is.EqualTo(1), p + " : un seul enregistrement de la mention");
             StringAssert.Contains("MentionTva.Phrase(_mentionTva, _texteTvaDebit)", s, p + " : le document imprime la mention du menu, pas la mémoire du type");
         }
+    }
+
+    // ── Décisions du 24/11 : les quatre remarques des cas lourds (BV14, BT35, BS11) ──
+
+    /// Cas BT35 : refusée par Super PDP et jamais partie, une facture peut changer de numéro (« Refaire » reprenait le même, et le
+    /// refus « La facture est déjà existante » revenait). Le même numéro : réécriture, comme avant. Un autre : comme une facture neuve.
+    [Test]
+    public void Decision_24_11_une_facture_refusee_par_la_plateforme_peut_changer_de_numero()
+    {
+        Locataire Cas(string etatPlateforme)
+        {
+            var l = SarlX();
+            l.factureRegul = new FactureInfo();
+            l.facturesEtat.Add(new FactureEtat { key = "loyer-2026-P10", type = "Loyer", libelle = "Loyer Octobre 2026", statut = "Envoye",
+                                                 numero = "2026/11041", pdfPath = "l.pdf" });
+            var d = FactureEmission.Preparer(l, "regul-2025", "2026/11044");
+            FactureEmission.Enregistrer(l, "regul-2025", "Regul", d, "Régularisation des charges 2025", "2026-12-24", "r.pdf", -100f, "rib1",
+                                        l.factureRegul, "Régularisation", false);
+            l.facturesEtat.Find(x => x.key == "regul-2025").plateformeEtat = etatPlateforme;
+            l.factureSeq = 49; l.factureRegul.numeroId = "049";
+            return l;
+        }
+
+        var loc = Cas("refusee");
+        Assert.That(loc.facturesEtat.Find(x => x.key == "regul-2025").statut, Is.EqualTo("AttenteEnvoi"));
+        Assert.That(FactureEmission.NumeroRepris(loc, "regul-2025"), Is.Null, "le numéro n'est plus imposé");
+        Assert.That(FactureEmission.NumeroRefuse(loc, "regul-2025"), Is.EqualTo("2026/11044"), "il est proposé, modifiable");
+        Assert.That(FactureEmission.NumeroRefuse(loc, "loyer-2026-P10"), Is.Null, "une facture partie garde le sien");
+
+        var meme = FactureEmission.Preparer(loc, "regul-2025", "2026/11044");
+        Assert.That(meme.Refus, Is.Null);
+        Assert.That(meme.Reecriture, Is.True, "le même numéro : réécriture, comme avant");
+        Assert.That(meme.NumeroFacture, Is.EqualTo("2026/11044"));
+
+        StringAssert.Contains("déjà celui d'une autre facture", FactureEmission.Preparer(loc, "regul-2025", "2026/11041").Refus,
+                              "un numéro porté par une autre facture du locataire reste refusé (D4-04)");
+
+        var neuf = FactureEmission.Preparer(loc, "regul-2025", "2026/11049");
+        Assert.That(neuf.Refus, Is.Null);
+        Assert.That((neuf.Correction, neuf.Reecriture), Is.EqualTo((false, false)), "un autre numéro : comme une facture neuve");
+        Assert.That((neuf.NumeroFacture, neuf.NumeroBase, neuf.NumeroFichier), Is.EqualTo(("2026/11049", "2026/11049", "2026-11049")));
+        FactureEmission.Enregistrer(loc, "regul-2025", "Regul", neuf, "Régularisation des charges 2025", "2026-12-24", "r2.pdf", -100f, "rib1",
+                                    loc.factureRegul, "Régularisation", false);
+        Assert.That(loc.facturesEtat.Count(x => x.key == "regul-2025"), Is.EqualTo(1), "la ligne est remplacée, pas doublée");
+        Assert.That(loc.facturesEtat.Find(x => x.key == "regul-2025").numero, Is.EqualTo("2026/11049"));
+        Assert.That(loc.factureSeq, Is.EqualTo(50), "le nouveau numéro est consommé");
+
+        // Sans refus de la plateforme, rien ne change : en attente d'envoi, le numéro reste imposé (H2-bis).
+        var attente = Cas("");
+        Assert.That(FactureEmission.NumeroRefuse(attente, "regul-2025"), Is.Null);
+        Assert.That(FactureEmission.NumeroRepris(attente, "regul-2025"), Is.EqualTo("2026/11044"));
+        Assert.That(FactureEmission.Preparer(attente, "regul-2025", "2026/11049").NumeroFacture, Is.EqualTo("2026/11044"));
+    }
+
+    /// Cas BT35, la ligne « N° de facture » : l'ID est modifiable, prérempli avec celui du numéro refusé, et l'aide dit le suivant libre.
+    [Test]
+    public void Decision_24_11_la_ligne_du_numero_d_une_facture_refusee_est_modifiable_et_preremplie()
+    {
+        var racine = new GameObject("R3", typeof(RectTransform));
+        racine.SetActive(false);
+        try
+        {
+            var aide = UIFactory.Text(racine.transform, "", UITheme.Role.Aide, UITheme.TexteSecondaire);
+            var prefixe = UIFactory.Text(racine.transform, "—", UITheme.Role.Libelle, UITheme.TextePrincipal, true);
+            var id = UIFactory.Input(racine.transform, "ID locataire (ex. 001)");
+            string garde = null;
+            const string aideRepris = "N° de facture — repris : cette période a déjà ce numéro";
+
+            id.text = "050";   // tapé pour une facture neuve
+            FactureEmission.AfficherNumero(aide, prefixe, id, null, "2026/11", 49, aideRepris, ref garde, "2026/11044");
+            Assert.That(prefixe.text + id.text, Is.EqualTo("2026/11044"), "le numéro refusé est proposé");
+            Assert.That(id.interactable, Is.True, "modifiable");
+            Assert.That(prefixe.color, Is.EqualTo(UITheme.TextePrincipal));
+            Assert.That(aide.text, Is.EqualTo("N° de facture — refusé par la plateforme : vous pouvez changer l'ID (suivant : 049)"));
+
+            id.text = "049";   // changé à la main
+            FactureEmission.AfficherNumero(aide, prefixe, id, null, "2026/11", 49, aideRepris, ref garde, "2026/11044");
+            Assert.That(id.text, Is.EqualTo("049"), "l'ID changé reste");
+
+            FactureEmission.AfficherNumero(aide, prefixe, id, null, "2026/12", 49, aideRepris, ref garde);
+            Assert.That(id.text, Is.EqualTo("050"), "autre facture, neuve : l'ID tapé avant revient");
+            Assert.That(aide.text, Is.EqualTo("N° de facture  =  format  +  ID locataire"));
+
+            id.text = "";
+            FactureEmission.AfficherNumero(aide, prefixe, id, null, "2026/12", 49, aideRepris, ref garde, "2026/11044");
+            Assert.That(prefixe.text + id.text, Is.EqualTo("2026/12049"), "le mois a changé : le préfixe du jour et la séquence");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(racine); }
+
+        foreach (var p in new[] { "FactureLoyerPanel.cs", "FactureRegulPanel.cs", "FactureRefacPanel.cs" })
+            StringAssert.Contains("FactureEmission.NumeroRefuse(_loc, Cle", Src("Facturation/" + p), p + " : RefreshNumero passe le numéro refusé");
+    }
+
+    /// Cas BV14 : le décompte de sortie ne prend plus le modèle d'en-tête de la révision du dépôt : un modèle à son nom, sinon aucun.
+    [Test]
+    public void Decision_24_11_le_decompte_de_sortie_ne_prend_pas_le_modele_de_la_revision()
+    {
+        var loyer = new EnteteData { id = "e1", nom = "Loyer" };
+        var revision = new EnteteData { id = "e2", nom = "Révision du dépôt de garantie" };
+        var sortie = new EnteteData { id = "e3", nom = "Décompte de sortie" };
+        Assert.That(ReglageService.EnteteDefautId("Sortie", new List<EnteteData> { loyer, revision }), Is.Null, "aucun modèle à son nom : aucun texte");
+        Assert.That(ReglageService.EnteteDefautId("Sortie", new List<EnteteData> { loyer, revision, sortie }), Is.EqualTo("e3"));
+        Assert.That(ReglageService.EnteteDefautId("Sortie", new List<EnteteData> { new EnteteData { id = "e4", nom = "Restitution du dépôt" } }), Is.EqualTo("e4"));
+        Assert.That(ReglageService.EnteteDefautId("Depot", new List<EnteteData> { loyer, revision, sortie }), Is.EqualTo("e2"), "la révision garde le sien");
+        Assert.That(ReglageService.EnteteDefautId("Depot", new List<EnteteData> { loyer }), Is.EqualTo("e1"), "les autres types : le premier, comme avant");
+        Assert.That(ReglageService.EnteteDefautId("Sortie", new List<EnteteData>()), Is.Null);
+
+        string depot = Src("Facturation/FactureDepotPanel.cs");
+        StringAssert.Contains("if (_sortie) { nomsEntetes.Insert(0, \"— (aucun texte)\"); idsEntetes.Insert(0, \"\"); }", depot, "le choix « aucun texte »");
+        StringAssert.Contains("FacturationSuivi.EstDejaEmise(_loc, DepartLocataire.CleDecompte, out _) ? f?.enteteId : ReglageService.EnteteDefautId(\"Sortie\")",
+                              depot, "déjà émis : le sien ; sinon le modèle « sortie » ou rien");
+    }
+
+    /// Cas BT35 et BS11 : le message d'après « Transmettre » n'annonce plus un résultat pas encore connu ; une ligne « Hors bail »
+    /// (loyer retiré du suivi après un paiement partiel) montre son montant, pas « reste … ».
+    [Test]
+    public void Decision_24_11_transmission_en_cours_et_montant_seul_d_une_ligne_hors_bail()
+    {
+        foreach (var p in new[] { "FactureLoyerPanel.cs", "FactureRegulPanel.cs", "FactureRefacPanel.cs" })
+        {
+            string s = Src("Facturation/" + p);
+            StringAssert.Contains("parPlateforme, \"  Transmission à la plateforme agréée en cours…\"));", s, p);
+            StringAssert.DoesNotContain("Transmise par la plateforme agréée", s, p + " : rien n'est dit transmis avant la réponse de Super PDP");
+        }
+        // 26/11 (cas BS12) : la règle couvre toute ligne pas émise (grisée comprise).
+        StringAssert.Contains("if (!emise || paye <= 0f || etat == FacturationSuivi.Etat.Paye) return Montant(l.montant);",
+                              Src("Facturation/LocataireSuiviInline.cs"));
+        Assert.That(FacturationSuivi.EstGrisee(FacturationSuivi.Etat.HorsBail), Is.True);
+        Assert.That(FacturationSuivi.EstGrisee(FacturationSuivi.Etat.Envoye) || FacturationSuivi.EstGrisee(FacturationSuivi.Etat.Impaye)
+                    || FacturationSuivi.EstGrisee(FacturationSuivi.Etat.Partiel), Is.False, "une facture encore due garde « reste … »");
+    }
+
+    // ── Décisions du 26/11 (remarques des 9 cas « bac à sable » du 25/11) ──
+
+    /// Cas BS12, « comme la facture a été annulée par un avoir il faut la refaire » : un loyer parti, retiré du suivi et annulé par un
+    /// avoir redevient « À faire » quand le départ est annulé ; « Refaire » émet une facture NEUVE (numéro suivant, fichier à part,
+    /// ligne vierge) et l'avoir garde ce qu'il a à rendre. Avant : refus, et le conseil de remettre « Envoyé » ou « Payé ».
+    [Test]
+    public void Decision_26_11_un_loyer_annule_par_un_avoir_se_refait_en_facture_neuve()
+    {
+        string echue = DateTime.Today.AddDays(-60).ToString("yyyy-MM-dd");
+        FactureEtat Avoir(string citee, string statut = "Envoye") => new FactureEtat { key = "refac-avoir", type = "Refac", statut = statut,
+            libelle = "Avoir : loyer de décembre", numero = "2026/12010", pdfPath = "avoir.pdf", montant = -1200f, echeanceISO = echue, factureCitee = citee };
+
+        var dec = Loyer("loyer-2026-P12", "Loyer Décembre 2026", "2026/12003", "2026-12-01", "Paye");
+        dec.plateformeId = "123"; dec.corrections = 1;
+        var loc = Dupont("2026-11-30", dec);
+        FacturationSuivi.SetStatut(loc, dec, "");   // « Retirer du suivi » : payé à la main, le règlement est noté en versement
+        var avoir = Avoir(dec.key);
+        loc.facturesEtat.Add(avoir);
+        Assert.That(FactureEmission.ARefaireApresAvoir(loc, dec), Is.False, "tant que le départ tient : « Hors bail », rien à refaire");
+        Assert.That(FactureEmission.Preparer(loc, dec.key, "2026/12011", "mensuel").Refus, Is.Not.Null);
+
+        loc.dateSortieISO = "";   // départ annulé : annulé par l'avoir, il reste retiré (décision du 15/11) et redevient « À faire »
+        Assert.That(DepartLocataire.RemettreRetires(loc), Is.EqualTo(0));
+        var copie = FacturationSuivi.Lignes(loc, 2026).First(x => x.key == dec.key);
+        Assert.That(FactureEmission.RefusRetire(loc, copie), Is.Null, "« Refaire » du suivi ouvre le formulaire");
+        Assert.That(FactureEmission.RefusRetire(copie), Is.Not.Null, "le refus du lot 6b reste pour un loyer que rien n'a annulé");
+        Assert.That(FactureEmission.NumeroRepris(loc, dec.key, "mensuel"), Is.Null, "aucun numéro repris");
+        var d = FactureEmission.Preparer(loc, dec.key, "2026/12011", "mensuel");
+        Assert.That(d.Refus, Is.Null);
+        Assert.That((d.Correction, d.Reecriture, d.Refaite), Is.EqualTo((false, false, true)));
+        Assert.That(d.NumeroFacture, Is.EqualTo("2026/12011"), "une facture neuve : le numéro suivant");
+        Assert.That(d.SuffixeFichier, Is.EqualTo("-refaite"), "le PDF de la facture annulée n'est pas écrasé");
+
+        loc.factureLoyer.numeroId = "011";
+        FactureEmission.Enregistrer(loc, dec.key, "Loyer", d, "Loyer Décembre 2026", "2026-12-01", "Loyer-Dupont-Loyer Décembre 2026-refaite.pdf", 1200f,
+                                    "rib1", loc.factureLoyer, "Facture", true);
+        var neuve = loc.facturesEtat.First(x => x.key == dec.key);
+        Assert.That(neuve, Is.Not.SameAs(dec), "une ligne vierge");
+        Assert.That((neuve.numero, neuve.statut, neuve.retireApresEnvoi, neuve.corrections, neuve.plateformeId ?? ""),
+                    Is.EqualTo(("2026/12011", "Envoye", false, 0, "")));
+        Assert.That(FacturationSuivi.Paye(neuve), Is.EqualTo(0f), "les versements de la facture annulée ne paient pas la neuve");
+        Assert.That(loc.factureSeq, Is.EqualTo(12), "le numéro est consommé");
+        Assert.That(avoir.factureCitee, Is.Empty, "l'avoir est détaché : la clé porte maintenant la facture neuve");
+        Assert.That(FacturationSuivi.ARembourser(loc, avoir.key), Is.EqualTo(1200f).Within(0.01f), "il garde ce qu'il a à rendre");
+        Assert.That(FacturationSuivi.DuesDe(loc).Select(x => (x.key, x.montant)), Is.EquivalentTo(new[] { (dec.key, 1200f), (avoir.key, -1200f) }),
+                    "la facture neuve est due, l'avoir est à rendre");
+        var c = FactureEmission.Preparer(loc, dec.key, "2026/12012", "mensuel");
+        Assert.That((c.Correction, c.SuffixeFichier), Is.EqualTo((true, "-refaite-corrigee1")), "sa correction garde un fichier à part");
+
+        // Facture annulée jamais payée : l'avoir n'avait rien à rendre, il est soldé. Payée en partie : il garde le versé.
+        foreach (var (verse, statut) in new[] { (0f, "Paye"), (400f, "Envoye") })
+        {
+            var l = Loyer("loyer-2026-P12", "Loyer Décembre 2026", "2026/12003", "2026-12-01");
+            var lo = Dupont("2026-11-30", l);
+            if (verse > 0f) l.versements.Add(new Versement { dateISO = "2026-11-20", montant = verse });
+            FacturationSuivi.SetStatut(lo, l, "");
+            var a = Avoir(l.key);
+            lo.facturesEtat.Add(a);
+            lo.dateSortieISO = "";
+            Assert.That(FactureEmission.ARefaireApresAvoir(lo, l), Is.True);
+            FacturationSuivi.RepartirApresAvoir(lo, l.key);
+            Assert.That((a.factureCitee, a.statut), Is.EqualTo(("", statut)), $"versé {verse}");
+            Assert.That(FacturationSuivi.ARembourser(lo, a.key), Is.EqualTo(verse).Within(0.01f), $"versé {verse}");
+        }
+
+        // Un avoir seulement préparé (pas parti) n'annule rien : le refus du lot 6b reste.
+        var p = Loyer("loyer-2026-P12", "Loyer Décembre 2026", "2026/12003", "2026-12-01");
+        var lp = Dupont("2026-11-30", p);
+        FacturationSuivi.SetStatut(lp, p, "");
+        lp.facturesEtat.Add(Avoir(p.key, "AttenteEnvoi"));
+        lp.dateSortieISO = "";
+        Assert.That(FactureEmission.ARefaireApresAvoir(lp, p), Is.False);
+        Assert.That(FactureEmission.Preparer(lp, p.key, "2026/12011", "mensuel").Refus, Is.Not.Null);
+
+        StringAssert.Contains("if (decision.Refaite) FacturationSuivi.RepartirApresAvoir(loc, key);", Src("Facturation/FactureEmission.cs"));
+    }
+
+    /// Remarques du cas BT7 : la correction repart de ce qui est ÉCRIT sur la facture : son loyer, même tapé à la main (« si le loyer est
+    /// à 500 et que j'ai mis 400, il faut que ça m'affiche 400 »), et 0 pour une liste de charges ajoutée à la fiche depuis. Cas BS12 :
+    /// « Avoir … envoyé », et le montant seul sur une ligne pas émise.
+    [Test]
+    public void Decision_26_11_la_correction_repart_de_ce_qui_est_ecrit_sur_la_facture()
+    {
+        var memos = new List<MontantListe> { new MontantListe { listeId = "L1", montant = 30f } };
+        Assert.That(FactureLoyerPanel.ProvisionListeProposee(memos, "L1", 10f), Is.EqualTo(30f), "celle de la facture");
+        Assert.That(FactureLoyerPanel.ProvisionListeProposee(memos, "L2", 10f), Is.EqualTo(0f), "liste absente de la facture : 0 (avant : la fiche)");
+        Assert.That(FactureLoyerPanel.ProvisionListeProposee(null, "L2", 10f), Is.EqualTo(10f), "hors correction, ou provisions inconnues : la fiche");
+        string panneau = Src("Facturation/FactureLoyerPanel.cs");
+        StringAssert.Contains("v = ProvisionListeProposee(memos, listeId, fiche);", panneau);
+
+        var sept = Loyer("loyer-2026-P9", "Loyer Septembre 2026", "2026/09003", "2026-09-01");
+        sept.loyerHT = 400f;
+        var loc = Dupont("", sept);
+        Assert.That(FactureLoyerPanel.LoyerPropose(loc, sept, 500f), Is.EqualTo(400f), "le loyer écrit sur la facture (avant : 500, la fiche)");
+        sept.loyerHT = 0f;
+        Assert.That(FactureLoyerPanel.LoyerPropose(loc, sept, 500f), Is.EqualTo(500f), "loyer imprimé inconnu : la fiche");
+        Assert.That(FactureLoyerPanel.LoyerPropose(loc, null, 500f), Is.EqualTo(500f), "facture neuve : la fiche");
+        var dec = Loyer("loyer-2026-P12", "Loyer Décembre 2026", "2026/12003", "2026-12-01");
+        Assert.That(FactureLoyerPanel.LoyerPropose(Dupont("2026-11-30", dec), dec, 0f), Is.EqualTo(0f), "un départ a changé ce qui est dû : le loyer dû");
+        StringAssert.Contains("=> LoyerPropose(_loc, Corrigee(), Loyers.MontantPeriode(_loc, PeriodeAnnee(), PeriodeChoisie()))", panneau);
+        Assert.That(System.Text.RegularExpressions.Regex.Matches(panneau, @"RefreshNoteLoyer\(\);").Count, Is.EqualTo(2), "au chargement et avec la période");
+
+        var la = new Locataire { factureRefac = new FactureInfo() };
+        var e1 = FactureEmission.Preparer(la, "refac-x", "2026/11004");
+        FactureEmission.Enregistrer(la, "refac-x", "Refac", e1, "Avoir : X", "2026-12-31", "a.pdf", -100f, "rib1", la.factureRefac, "Avoir", true,
+                                    "Avoir enregistré (PDF) · à rembourser au locataire");
+        var e2 = FactureEmission.Preparer(la, "refac-x", "2026/11004");
+        Assert.That(e2.Correction, Is.True, "pré-requis : parti, donc corrigé");
+        Assert.That(FactureEmission.Enregistrer(la, "refac-x", "Refac", e2, "Avoir : X", "2026-12-31", "a2.pdf", -100f, "rib1", la.factureRefac, "Avoir", true),
+                    Is.EqualTo("Avoir corrigé (1) enregistré."));
+        StringAssert.Contains("$\" et {(d.ttc < -0.005f ? \"envoyé\" : \"envoyée\")} à {dest}\", dest);", Src("Facturation/FactureRefacPanel.cs"),
+                              "« Avoir enregistré (PDF) · à rembourser au locataire et envoyé à … »");
     }
 }

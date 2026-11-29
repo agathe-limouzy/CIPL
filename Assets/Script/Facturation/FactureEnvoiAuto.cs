@@ -218,6 +218,10 @@ public class FactureEnvoiAuto : MonoBehaviour
             }
 
             var liste = Selection(bps, DateTime.Today);
+            // Décision du 29/11 : une facture à envoyer dont le PDF n'est pas sur ce poste (préparée sur un autre, pas encore reçue)
+            // n'est pas proposée : dit à l'écran, plus seulement au journal (« PDF introuvable »).
+            string sansPdf = MessageSansPdf(SansPdf(bps, DateTime.Today));
+            if (sansPdf != null) UndoToast.Instance?.ShowInfo(sansPdf);
             // Revue 17 (D5-21, lot 12) : sans e-mail réglé, seules les factures qui partent par la plateforme seule sont proposées (rien ne part d'ici
             // pour elles ; la notification manquante est dite par Notifier). Avant, cette porte retenait tout, y compris ce que la plateforme devait envoyer.
             if (manque != null)
@@ -241,6 +245,31 @@ public class FactureEnvoiAuto : MonoBehaviour
         }
         finally { if (retenues.Count > 0) ConfirmDialog.Erreur(MessageRetenues(retenues)); }
     }
+
+    /// Décision du 29/11 : les factures en attente d'envoi dont le jour d'envoi est arrivé, mais dont le PDF n'est pas sur ce poste.
+    static List<string> SansPdf(IEnumerable<BatimentPrefab> bps, DateTime aujourdhui)
+    {
+        var res = new List<string>();
+        foreach (var bp in bps ?? Enumerable.Empty<BatimentPrefab>())
+            foreach (var loc in bp?.listLocataire ?? new List<Locataire>())
+                foreach (var rec in loc?.facturesEtat ?? new List<FactureEtat>())
+                {
+                    if (rec.statut != "AttenteEnvoi") continue;
+                    var envoi = FacturationSuivi.DateEnvoi(rec.type, rec.echeanceISO, loc);
+                    if (envoi.HasValue && aujourdhui < envoi.Value) continue;
+                    string pdf = FacturationSuivi.CheminPdf(rec, bp.getName(), loc.Name);
+                    if (string.IsNullOrEmpty(pdf) || !File.Exists(pdf)) res.Add($"{loc.Name} / {rec.libelle}");
+                }
+        return res;
+    }
+
+    /// Le message du bas pour ces factures (deux noms au plus), ou null s'il n'y en a pas. Pure, testée.
+    public static string MessageSansPdf(IList<string> factures) =>
+        factures == null || factures.Count == 0 ? null
+      : (factures.Count == 1
+            ? $"Une facture à envoyer n'a pas son PDF sur ce poste : {factures[0]}. "
+            : $"{factures.Count} factures à envoyer n'ont pas leur PDF sur ce poste : {string.Join(" ; ", factures.Take(2))}{(factures.Count > 2 ? $" et {factures.Count - 2} autre{(factures.Count > 3 ? "s" : "")}" : "")}. ")
+        + "L'envoi sera proposé à un prochain lancement, une fois le PDF arrivé.";
 
     /// Pourquoi rien n'est proposé : pour chaque facture en attente d'envoi, ce qui la
     /// retient. Une facture prête mais sans destinataire ou sans PDF dormirait sinon
@@ -514,6 +543,7 @@ public class FactureEnvoiAuto : MonoBehaviour
 
     /// Ce qu'est devenue une facture : partie, sautée (refus du serveur) ou en échec d'envoi.
     /// `Note` (Revue 17, D6-20) : ce qu'il faut dire d'une facture partie quand même (un justificatif introuvable, non joint).
+    const float AttenteEnregistrementMax = 60f;
     class Issue { public bool Partie; public EcritureCloud.ResultatEnvoi Refus; public string Erreur, Note; }
 
     /// Une facture : réservée d'abord (étape 7 ; déjà envoyée par un collègue, en cours d'envoi
@@ -521,6 +551,13 @@ public class FactureEnvoiAuto : MonoBehaviour
     /// tient jusqu'à l'enregistrement, et tombe si `hote` disparaît en route.
     static IEnumerator EnvoyerUne(Candidate choisie, Issue issue, MonoBehaviour hote)
     {
+        // Tests du 28/11 (BT15) : deux factures du MÊME locataire dans le même envoi : la seconde était réservée avant la fin de
+        // l'enregistrement de la première (la version connue de la fiche ne monte qu'au retour du serveur) : « 1 sautée : modifiée
+        // entre-temps par <moi> : elle repartira au prochain lancement », une seule facture par lancement. On attend la file des
+        // enregistrements et la transmission en vol de ce locataire (Rattraper enregistre à son tour) ; une minute au plus : au-delà,
+        // la réservation tranche comme avant.
+        float limite = Time.realtimeSinceStartup + AttenteEnregistrementMax;
+        while ((EcritureCloud.EnregistrementEnCours || FactureElectronique.EnCoursPour(choisie.loc)) && Time.realtimeSinceStartup < limite) yield return null;
         bool tenu = true;
         var reservation = EcritureCloud.ReserverEnvoi(choisie.loc, choisie.rec.key,
             () => (tenu && hote != null) || EcritureCloud.EnregistrementEnCours);

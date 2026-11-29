@@ -124,7 +124,7 @@ public class ReglagePanel : MonoBehaviour
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
 
-        var rt = GetComponent<RectTransform>() ?? gameObject.AddComponent<RectTransform>();
+        var rt = TryGetComponent(out RectTransform r) ? r : gameObject.AddComponent<RectTransform>();
         UIFactory.Stretch(rt);
         Build();
         gameObject.SetActive(false);

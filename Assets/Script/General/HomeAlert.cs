@@ -153,6 +153,7 @@ public static class RappelsAuto
                 FacturationAlertes.AlerteType.Depart => "Départ du locataire",
                 FacturationAlertes.AlerteType.Restitution => "Restituer le dépôt",
                 FacturationAlertes.AlerteType.Archiver => "Archiver la fiche",
+                FacturationAlertes.AlerteType.DepotInitial => "Demander le dépôt de garantie",   // 29/11
                 _ => "Facturation"
             };
         return a.kind switch
@@ -173,6 +174,10 @@ public static class RappelsAuto
         BatimentManager.Instance?.menuManager?.OnSelect(bp);
         bp.ShowLocataireView();
         bp.menulocataire.OnSelect(lp);
+        // Tests du 29/11 (H1) : même verrou que les boutons de la fiche. Une carte restée affichée après un loyer remis à
+        // initialiser ouvrait le formulaire de facture d'un locataire incomplet.
+        string bloque = a.kind == HomeAlert.Kind.Facturation ? ParcoursLocataire.FacturationBloquee(a.locataire) : null;
+        if (bloque != null) { ConfirmDialog.Erreur(bloque); return; }
 
         if (a.kind == HomeAlert.Kind.Facturation)
             switch (a.facturation)
@@ -184,6 +189,11 @@ public static class RappelsAuto
                         : a.locataire.facturesEtat?.Find(x => x.key == a.cleFacture) ?? new FactureEtat { key = a.cleFacture });
                     break;
                 case FacturationAlertes.AlerteType.Regul: FactureRegulPanel.OpenRegul(lp); break;
+                // Décision du 29/11 : dépôt initialisé « pas encore demandé » : le formulaire de sa facture, sur sa ligne du suivi
+                // (le même que le « Générer » de cette ligne).
+                case FacturationAlertes.AlerteType.DepotInitial:
+                    FactureDepotPanel.OpenDepot(lp, a.locataire.facturesEtat?.Find(x => x.key == FacturationSuivi.CleDepotInitial));
+                    break;
                 case FacturationAlertes.AlerteType.Depot:
                 case FacturationAlertes.AlerteType.Restitution: FactureDepotPanel.OpenDepot(lp); break;
                 // Revue 17 (2c, relecture du 07/11) : un loyer à retirer du suivi après le départ : l'alerte montre le suivi.
@@ -323,6 +333,7 @@ public static class HomeAlertCollector
                         FacturationAlertes.AlerteType.Depart => "Départ",
                         FacturationAlertes.AlerteType.Restitution => "Rest. dépôt",
                         FacturationAlertes.AlerteType.Archiver => "Archiver",
+                        FacturationAlertes.AlerteType.DepotInitial => "Dépôt",   // 29/11 : dépôt initialisé, facture à générer
                         _ => "Facturation"
                     };
                     alertes.Add(new HomeAlert

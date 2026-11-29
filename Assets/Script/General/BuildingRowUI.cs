@@ -41,7 +41,7 @@ public class BuildingRowUI : MonoBehaviour
     private static string LabelEtat(BatimentEtat e) => e switch
     {
         BatimentEtat.Retard => "Retard",
-        BatimentEtat.Bientot => "Révision proche",
+        BatimentEtat.Bientot => "À venir",   // 29/11 : plus seulement la révision (Notifications)
         BatimentEtat.Vacant => "Lot vacant",
         _ => "À jour"
     };

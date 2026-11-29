@@ -72,6 +72,9 @@ public class ParcoursLocataireUI : MonoBehaviour
     TMP_Text _consigne;
     Button _continuer;
 
+    /// Décision du 29/11 : la pastille du « Continuer » quand la fiche reste à finir (Notifications.Parcours).
+    public void MontrerNotification(NiveauNotif n) => Notifications.Montrer(_continuer, n, 16f, 6f);
+
     public void EnsureBuilt(LocatairePrefab fiche)
     {
         if (_bandeau != null) return;

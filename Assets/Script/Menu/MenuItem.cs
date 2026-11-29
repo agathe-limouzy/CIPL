@@ -24,10 +24,10 @@ public class MenuItem : MonoBehaviour
     [Header("Alerte")]
     public GameObject alertBadge;   // pastille rouge, optionnelle
 
-    public void SetAlert(bool on)
-    {
-        if (alertBadge != null) alertBadge.SetActive(on);
-    }
+    public void SetAlert(bool on) => SetAlert(on ? NiveauNotif.Retard : NiveauNotif.Aucun);
+
+    /// Décision du 29/11 : le point de l'onglet est rouge (en retard) ou orange (à venir), voir Notifications.
+    public void SetAlert(NiveauNotif n) => Notifications.Etat(alertBadge, n);
 
 
 

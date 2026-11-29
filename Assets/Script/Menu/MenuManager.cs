@@ -64,6 +64,13 @@ public class MenuManager : MonoBehaviour
             tab.SetAlert(on);
     }
 
+    /// Décision du 29/11 : le niveau de l'alerte (rouge, orange, rien), voir Notifications.
+    public void SetTabAlert(PrefabBatLoc prefab, NiveauNotif n)
+    {
+        if (prefab != null && dictionnaryMenu.TryGetValue(prefab, out var tab))
+            tab.SetAlert(n);
+    }
+
     // ── Étape 5 : en direct ──────────────────────────────────────────────────
 
     /// La fiche sélectionnée (elle le reste sous l'accueil, qui ne fait que la masquer).

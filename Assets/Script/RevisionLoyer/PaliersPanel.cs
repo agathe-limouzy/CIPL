@@ -236,6 +236,9 @@ public class PaliersPanel
         rangee.childAlignment = TextAnchor.UpperLeft;
 
         var colLoyer = Colonne(rangee.transform, "Loyer annuel HT (€)", 1f);
+        // Tests du 28/11 : largeur fixe (un montant n'a pas besoin de 300 px) : la place rendue va à « Du », dont le titre
+        // « Du (lendemain du palier précédent) » débordait sur « Au (fin du palier) ». Seule « Au » s'étire.
+        UIFactory.LE(colLoyer.gameObject, prefW: 200, flexW: 0);
         _formLoyer = UIFactory.Input(colLoyer, "ex. 12000");
         SaisieNumerique.Montant(_formLoyer);   // retour BN2 (04/11) : la virgule aussi
 
@@ -250,7 +253,7 @@ public class PaliersPanel
             _formDu = bloc.GetComponent<DateInputController>();
             _formDu.OnModify.RemoveAllListeners();
             _formDuTitre = bloc.transform.Find("Titre")?.GetComponent<TMP_Text>();
-            UIFactory.LE(bloc, flexW: 1f, minW: 0);
+            UIFactory.LE(bloc, flexW: 0, minW: 0, prefW: 150);   // élargi à son titre dans OuvrirFormulaire
         }
         else
         {
@@ -326,6 +329,8 @@ public class PaliersPanel
         if (lbl != null) lbl.text = ajout ? "Ajouter" : "Enregistrer";
 
         _form.SetActive(true);
+        // Tests du 28/11 : la colonne « Du » prend la largeur de son titre (mesuré une fois le formulaire affiché).
+        if (_formDu != null && _formDuTitre != null) UIFactory.LE(_formDu.gameObject, prefW: Mathf.Max(150f, _formDuTitre.preferredWidth));
         Rafraichir();
     }
 

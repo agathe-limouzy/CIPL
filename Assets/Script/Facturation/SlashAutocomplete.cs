@@ -59,10 +59,11 @@ public class SlashAutocomplete : MonoBehaviour
 
     // Revue 17 (D6-26, coutures) : sous le champ, ou au-dessus s'il manque de place en bas (UIFactory.PlacePopup, comme les
     // menus déroulants) ; avant, toujours dessous : pour un champ en bas de l'écran, la liste sortait de la fenêtre.
-    void Position()
+    // 24/11 (cas BV22) : déjà ouverte au-dessus (pivot en bas), la liste y reste quand elle rétrécit (PlacePopup, resteAuDessus).
+    void Position(bool dejaOuvert)
     {
         popup.sizeDelta = new Vector2(inputRT.rect.width, popup.sizeDelta.y);
-        UIFactory.PlacePopup(popup, inputRT);
+        UIFactory.PlacePopup(popup, inputRT, 6f, dejaOuvert && popup.pivot.y < 0.5f);
     }
 
     void OnDestroy()
@@ -130,9 +131,10 @@ public class SlashAutocomplete : MonoBehaviour
         }
 
         highlight = 0;
+        bool dejaOuvert = popup.gameObject.activeSelf;
         popup.gameObject.SetActive(true);
         popup.SetAsLastSibling();
-        Position();
+        Position(dejaOuvert);
         UpdateHighlight();
     }
 

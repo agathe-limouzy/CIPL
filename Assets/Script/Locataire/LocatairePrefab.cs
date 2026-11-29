@@ -88,14 +88,49 @@ public class LocatairePrefab : PrefabBatLoc
 
     public void RefreshRevisionAlert(Locataire loc)
     {
-        // Le point rouge d'onglet couvre révision de loyer ET renouvellement de bail.
-        bool due = LoyerSummaryUI.EstRevisionDue(loc)
-                   || Locataire.RenouvellementProche(loc, out _)
-                   || Locataire.ResiliationProche(loc, out _, out _)
-                   || FacturationAlertes.AUrgent(loc);
-        batimentPrefabOrigin.menulocataire.SetTabAlert(this, due);
+        // Décision du 29/11 : le point de l'onglet du locataire, comme tout le reste du chemin, vient de la règle unique
+        // (Notifications), posée par le bâtiment (RefreshBatimentTabAlert → MontrerNotifications ci-dessous).
         batimentPrefabOrigin.RefreshBatimentTabAlert();
         RefreshBailAlert(loc);
+    }
+
+    /// Décision du 29/11 : les sections de cette fiche où une action attend (pastille sur l'icône, contour coloré) et le bouton à
+    /// cliquer (« Réviser » du loyer, « Réviser » du dépôt, boutons de facturation), d'après « À traiter » (Notifications).
+    public void MontrerNotifications(List<HomeAlert> alertes)
+    {
+        var loc = GetLocataire();
+        if (loc == null) return;
+        NiveauNotif loyer = Notifications.Pour(alertes, loc, Notifications.Zone.Loyer),
+                    depot = Notifications.Pour(alertes, loc, Notifications.Zone.Depot),
+                    suivi = Notifications.Pour(alertes, loc, Notifications.Zone.Suivi);
+        // Décision du 29/11 (soir) : fiche à finir : l'étape qui attend (loyer ou dépôt) allume sa section et son « Initialiser ».
+        var etape = ParcoursLocataire.Prochaine(loc);
+        var aFinir = Notifications.Parcours(loc);
+        bool loyerAInitialiser = etape == ParcoursLocataire.Etape.Loyer && aFinir != NiveauNotif.Aucun;
+        if (loyerAInitialiser && aFinir > loyer) loyer = aFinir;
+        // Vu en Play le 29/11 : un dépôt à INITIALISER n'allume pas le suivi (il est vide tant que la fiche n'est pas finie) ;
+        // seule une révision du dépôt, qui se facture depuis le suivi, l'allume.
+        NiveauNotif depotAFacturer = depot;
+        if (etape == ParcoursLocataire.Etape.Depot && aFinir > depot) depot = aFinir;
+        if (loyerSummary != null)
+        {
+            Notifications.Section(loyerSummary, loyer);
+            Notifications.Montrer(loyerSummary.btnOuvrirRevision, loyerAInitialiser ? NiveauNotif.Aucun : loyer, 16f, 6f);   // au coin : dans le bouton, elle mordait sur le mot
+            Notifications.Montrer(loyerSummary.transform.Find("titre/BtnModalites"), loyerAInitialiser ? aFinir : NiveauNotif.Aucun, 16f, 6f);
+        }
+        // Étapes « Général » et « Bail » d'une fiche à finir : elles se font par « Modifier », en tête de fiche.
+        bool parModifier = aFinir != NiveauNotif.Aucun && (etape == ParcoursLocataire.Etape.General || etape == ParcoursLocataire.Etape.Bail);
+        Notifications.Montrer(modifyBatiment, parModifier ? aFinir : NiveauNotif.Aucun, 16f, 6f);
+        if (siret != null) Notifications.Section(siret, etape == ParcoursLocataire.Etape.General ? aFinir : NiveauNotif.Aucun);
+        var bail = Notifications.Pour(alertes, loc, Notifications.Zone.Bail);
+        if (etape == ParcoursLocataire.Etape.Bail && aFinir > bail) bail = aFinir;
+        if (badgeBail != null) Notifications.Section(badgeBail.transform, bail);
+        Notifications.Section(objectivesManager, Notifications.Pour(alertes, loc, Notifications.Zone.Objectifs));
+        // La révision du dépôt se fait dans sa section (« Réviser ») et se facture depuis le suivi : les deux sont montrées.
+        facturationFields?.MontrerNotifications(depot, depotAFacturer > suivi ? depotAFacturer : suivi);
+        // Décisions du 29/11 (soir) : les deux bandeaux de la fiche, sur leur « Continuer » : la fiche à finir, et le départ.
+        GetComponent<ParcoursLocataireUI>()?.MontrerNotification(Notifications.Parcours(loc));
+        GetComponent<ParcoursDepartUI>()?.MontrerNotification(Notifications.Pour(alertes, loc, Notifications.Zone.Depart));
     }
 
     /// Badge de la section Bail : visible quand le bail se termine dans moins de
@@ -270,6 +305,11 @@ public class LocatairePrefab : PrefabBatLoc
         if (headerSousTitre != null)
         {
             string batNom = batimentPrefabOrigin != null ? batimentPrefabOrigin.getName() : "";
+            // Décision du 24/11 : une seule ligne, coupée par « … ». À 175 %, « bâtiment · Lot N » passait sur deux lignes et chevauchait le nom.
+            headerSousTitre.enableWordWrapping = false; headerSousTitre.overflowMode = TextOverflowModes.Ellipsis;
+            // Son cadre (16 de haut dans le prefab) est plus bas que sa ligne (16,8) : en mode « … », TextMeshPro n'affichait alors RIEN.
+            // Une marge négative de 2 en haut et en bas lui rend la place, sans déplacer le bandeau.
+            headerSousTitre.margin = new Vector4(0f, -2f, 0f, -2f);
             headerSousTitre.text = string.IsNullOrEmpty(batNom)
                 ? $"Lot {loc.lotBatiment}"
                 : $"{batNom} · Lot {loc.lotBatiment}";
@@ -666,7 +706,15 @@ public class LocatairePrefab : PrefabBatLoc
     /// Alertes et pastilles de la carte Facturation, recalculées après une facture émise
     /// ou un changement d'état du suivi (elles restaient figées jusqu'à la réouverture
     /// de la fiche — retour du 05/10 : « montant à corriger » encore affiché après correction).
-    public void RafraichirAlertesFacturation() => facturationFields?.RefreshAlertes(GetLocataire());
+    public void RafraichirAlertesFacturation()
+    {
+        facturationFields?.RefreshAlertes(GetLocataire());
+        // Tests du 29/11 (H1) : les cartes automatiques du tableau d'objectifs (« Facturer le loyer », « Réviser le loyer »)
+        // suivent aussi ; avant, elles restaient jusqu'au réaffichage de la fiche.
+        GetComponentInChildren<ObjectivesManager>(true)?.RefreshList();
+        // 29/11 : et les pastilles du chemin (onglet, ligne, sections, boutons), puisque « À traiter » vient peut-être de changer.
+        if (batimentPrefabOrigin != null) batimentPrefabOrigin.RefreshBatimentTabAlert();
+    }
 
     /// Le départ vient de changer (saisi, annulé, étape franchie, archivé) : on
     /// enregistre et on réaffiche la fiche, son suivi et la liste du bâtiment.
@@ -784,6 +832,7 @@ public class LocatairePrefab : PrefabBatLoc
         var loc = GetLocataire();
         loyerSummary.Refresh(loc);
         RefreshRevisionAlert(loc);
+        RafraichirAlertesFacturation();   // 29/11 : la provision vient peut-être de changer (bouton et alerte de régularisation)
         batimentPrefabOrigin.SaveAfterModifyToDoListLocataire();
         locataireScrollContent?.SetDirty();   // ← ajouter
 
@@ -792,7 +841,11 @@ public class LocatairePrefab : PrefabBatLoc
         bool vientDInitialiser = !_loyerInitialiseAvant && loc.LoyerInitialise;
         _loyerInitialiseAvant = loc.LoyerInitialise;
         RefreshParcours();
-        if (_enCreation && vientDInitialiser) ContinuerParcours();
+        // Tests du 28/11 (B7) : plus seulement pour une fiche créée dans cette session. `_enCreation` se perd dès que l'entreprise
+        // est relue (« Toujours là ? » sans réponse après 15 min sur l'écran du loyer, fiche reprise par un collègue, CIPL relancé) :
+        // le dépôt ne s'ouvrait alors plus tout seul après le loyer. Parcours déjà fini (dépôt initialisé) : ContinuerParcours
+        // n'ouvre rien.
+        if (vientDInitialiser) ContinuerParcours();
     }
 
 

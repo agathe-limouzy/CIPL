@@ -61,6 +61,7 @@ public class InvestissementListPanel : MonoBehaviour
         }
 
         gameObject.SetActive(true);
+        Elargir();
         Rebuild();
 
         btnAjouter.onClick.RemoveAllListeners();
@@ -203,6 +204,17 @@ public class InvestissementListPanel : MonoBehaviour
     // Réutilise l'en-tête, la liste et le prefab d'item d'Achat/Travaux pour un
     // rendu identique. Le formulaire est fourni par ChargePanel (modale).
 
+    /// Décision du 24/11 : la fenêtre des trois listes (achats, travaux, charges) passe de 490 à 700 de large : les noms longs y
+    /// étaient coupés très tôt (« Essai BV18 : ent… »). La carte est le parent de la bande du titre.
+    public const float LargeurCarte = 700f;
+
+    void Elargir()
+    {
+        var carte = txtTitre != null && txtTitre.transform.parent != null ? txtTitre.transform.parent.parent : null;
+        var le = carte != null ? carte.GetComponent<LayoutElement>() : null;
+        if (le != null) le.minWidth = le.preferredWidth = LargeurCarte;
+    }
+
     public void OpenCharges(BatimentPrefab bp, Action onChanged)
     {
         _batiment = bp;
@@ -215,6 +227,7 @@ public class InvestissementListPanel : MonoBehaviour
         if (ajouterLabel != null) { ajouterLabel.color = ChargeAccentClair; ajouterLabel.text = "+ Ajouter une charge"; }
 
         gameObject.SetActive(true);
+        Elargir();
         EnsureYearBar();
         RebuildCharges();
 

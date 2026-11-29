@@ -49,7 +49,10 @@ public static class UIFactory
     /// (ex. dernière ligne d'un tableau). `popup` doit être enfant d'un scrim plein
     /// écran (canvas overlay), ancré en bas-gauche (0,0) ; on gère son pivot et sa
     /// position. Le popup est reconstruit pour mesurer sa hauteur réelle.
-    public static void PlacePopup(RectTransform popup, RectTransform anchor, float margin = 6f)
+    /// `resteAuDessus` (24/11, cas BV22) : pour une liste déjà ouverte au-dessus de l'ancre et qu'on replace (menu « / », suggestions
+    /// d'adresse, refiltrés à chaque frappe) : elle y reste tant qu'elle y tient. Avant : réduite à une ligne, elle tenait sous le
+    /// champ et sautait du dessus au dessous pendant la frappe.
+    public static void PlacePopup(RectTransform popup, RectTransform anchor, float margin = 6f, bool resteAuDessus = false)
     {
         if (popup == null || anchor == null) return;
         LayoutRebuilder.ForceRebuildLayoutImmediate(popup);
@@ -62,6 +65,7 @@ public static class UIFactory
         Vector2 basGauche = (Vector2)parent.InverseTransformPoint(c[0]) - parent.rect.min;
         Vector2 hautGauche = (Vector2)parent.InverseTransformPoint(c[1]) - parent.rect.min;
         bool enBas = (basGauche.y - h) >= margin;            // assez de place sous l'ancre ?
+        if (resteAuDessus && (parent.rect.height - hautGauche.y - h) >= margin) enBas = false;   // BV22 : et assez au-dessus
         if (enBas)
         {
             popup.pivot = new Vector2(0f, 1f);               // haut-gauche du menu…

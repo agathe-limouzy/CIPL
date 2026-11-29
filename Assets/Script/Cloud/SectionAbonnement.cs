@@ -36,9 +36,11 @@ public class SectionAbonnement
     public async void Rafraichir()
     {
         var e = SessionCloud.Entreprise;
-        bool voir = SessionCloud.Active && e != null && e.EstAdmin && !HorsLigne.Actif;
+        bool voir = SessionCloud.Active && e != null && e.EstAdmin;
         _section.SetActive(voir);
         if (!voir) return;
+        // Décision du 29/11 (test BR15) : hors ligne, une phrase au lieu d'un onglet vide (avant : la section était masquée).
+        if (HorsLigne.Actif) { AttendreLaConnexion(); return; }
         // Revue 17 (D3-12) : autre entreprise (ou groupe) : le choix et l'attente de paiement repartent de zéro.
         if (e.id != _entreprise) { _entreprise = e.id; _enAttente = false; _annuel = false; _repartition.Clear(); }
         int n = ++_lecture;
@@ -46,9 +48,20 @@ public class SectionAbonnement
         Texte("Lecture de l'abonnement…", UITheme.TexteSecondaire);
         string erreur = await AbonnementCloud.Lire(e);
         if (n != _lecture || _corps == null) return;
+        if (HorsLigne.Actif) { AttendreLaConnexion(); return; }   // connexion perdue pendant la lecture
         var a = AbonnementCloud.Courant;
         if (a == null) { Vider(); Texte("Abonnement illisible : " + erreur, UITheme.Alerte); return; }
         Reconstruire();
+    }
+
+    /// Hors ligne : la phrase, puis la section se relit seule au retour de la connexion (une autre lecture l'emporte).
+    async void AttendreLaConnexion()
+    {
+        int n = ++_lecture;
+        Vider();
+        Texte("Hors ligne : l'abonnement s'affichera au retour de la connexion.", UITheme.TexteSecondaire);
+        while (HorsLigne.Actif && n == _lecture && _corps != null) await Task.Delay(1000);
+        if (n == _lecture && _corps != null) Rafraichir();
     }
 
     void Vider() { foreach (Transform c in _corps) UnityEngine.Object.Destroy(c.gameObject); }
@@ -65,12 +78,12 @@ public class SectionAbonnement
         UIFactory.LE(tete.gameObject, minH: 40);
         UIFactory.Text(tete.transform, "Votre abonnement", UITheme.Role.Libelle, UITheme.TextePrincipal, true);
         ObjectifsTableau.Pastille(tete.transform,
-            RegleAbonnement.Pastille(etat, AbonnementCloud.JoursRestants, a.formule, a.resilie, AbonnementCloud.Echeance),
+            RegleAbonnement.Pastille(etat, AbonnementCloud.JoursRestants, a.formule, a.resilie, AbonnementCloud.Echeance, AbonnementCloud.Impaye),
             alerte ? UITheme.AlerteClair : etat == RegleAbonnement.Etat.Essai ? UITheme.AttentionClair : UITheme.PrimaireClair,
             alerte ? UITheme.AlerteTexte : etat == RegleAbonnement.Etat.Essai ? UITheme.AttentionTexte : UITheme.Primaire,
             UITheme.Role.Donnee);
         UIFactory.LE(UIFactory.Rect("Espace", tete.transform).gameObject, flexW: 1);
-        UIFactory.Text(_corps, RegleAbonnement.Explication(etat, AbonnementCloud.FinEssai, AbonnementCloud.Echeance, a.resilie),
+        UIFactory.Text(_corps, RegleAbonnement.Explication(etat, AbonnementCloud.FinEssai, AbonnementCloud.Echeance, a.resilie, AbonnementCloud.Impaye),
                        UITheme.Role.Aide, UITheme.TexteSecondaire);
 
         if (a.abonne) Abonne(a);
@@ -142,6 +155,12 @@ public class SectionAbonnement
                 _enAttente = false;
                 UndoToast.Instance?.ShowInfo("Abonnement enregistré.");
                 Reconstruire();
+                // Test BR4 du 29/11 : le serveur (stripe-webhook) marque le groupe « abonné », PUIS écrit les licences de chaque
+                // entreprise : lu entre les deux, l'écran gardait les licences et le total d'avant le paiement (128 € au lieu de
+                // 113 €) jusqu'à la réouverture de l'onglet. Une relecture, 5 s plus tard.
+                // ponytail: délai fixe ; si le serveur traîne plus, inverser l'ordre dans stripe-webhook (licences d'abord).
+                await Task.Delay(5000);
+                if (n == _attente && _corps != null && SessionCloud.Entreprise?.id == _entreprise) Rafraichir();
                 return;
             }
         }

@@ -22,11 +22,19 @@ public class LocataireRowUI : MonoBehaviour
     // Étape 5 : prénom de la personne qui modifie ce locataire (« Sephora · Odile »). Les
     // onglets des locataires sont masqués : cette ligne en tient lieu (décision du 14/10).
     public string LocataireId { get; private set; }
-    string _nom;
+    string _nom, _sousTitre, _detenteur;
+
+    /// Décision du 29/11 : la pastille de la ligne, sur l'avatar, quand une action attend chez ce locataire (Notifications).
+    public void SetNotification(NiveauNotif n) => Notifications.Montrer(avatarBg, n, 18f, 5f);
 
     public void SetDetenteur(string prenom)
     {
-        if (txtNom != null) txtNom.text = _nom + RegleVerrou.Marque(prenom);
+        _detenteur = prenom;
+        // Tests du 28/11 (BV20) : la marque quitte le nom (« Essai Lot 8 … » : elle était coupée) pour la tête de la seconde ligne ;
+        // sans seconde ligne, elle reste au nom.
+        if (txtSousTitre == null) { if (txtNom != null) txtNom.text = _nom + RegleVerrou.Marque(prenom); return; }
+        if (txtNom != null) txtNom.text = _nom;
+        if (_sousTitre != null) txtSousTitre.text = RegleVerrou.MarqueLigne(prenom) + _sousTitre;
     }
 
     /// Revue 16c (D7a-07) : « Lot 1 · 1250 m² » — la surface est celle que le bâtiment calcule (TailleLotEffective),
@@ -68,7 +76,10 @@ public class LocataireRowUI : MonoBehaviour
         le.minHeight = 64; le.preferredHeight = 64;
         if (txtInitiales != null) { txtInitiales.enableAutoSizing = false; txtInitiales.fontSize = UITheme.Role.Donnee; txtInitiales.text = Initiales(nom); }
         if (txtSousTitre != null)
-            txtSousTitre.text = SousTitre(loc.lotBatiment, surface);
+        {
+            _sousTitre = SousTitre(loc.lotBatiment, surface);
+            txtSousTitre.text = RegleVerrou.MarqueLigne(_detenteur) + _sousTitre;
+        }
         if (txtLoyer != null)
             txtLoyer.text = loc.loyerAnnuel > 0 ? $"{Montants.F(loc.loyerAnnuel, "N0")} €/an" : "—";
 

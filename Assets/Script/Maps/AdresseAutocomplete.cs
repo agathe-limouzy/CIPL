@@ -89,10 +89,12 @@ public class AdresseAutocomplete : MonoBehaviour
             string choix = adresse;
             b.onClick.AddListener(() => Choisir(choix));
         }
+        bool dejaOuvert = _popup.gameObject.activeSelf;
         _popup.gameObject.SetActive(true);
         _popup.SetAsLastSibling();
         _popup.sizeDelta = new Vector2(Mathf.Max(_inputRT.rect.width, 320f), _popup.sizeDelta.y);
-        UIFactory.PlacePopup(_popup, _inputRT);
+        // 24/11 (cas BV22) : comme le menu « / » : déjà ouverte au-dessus, la liste y reste quand elle rétrécit.
+        UIFactory.PlacePopup(_popup, _inputRT, 6f, dejaOuvert && _popup.pivot.y < 0.5f);
     }
 
     void Choisir(string adresse)

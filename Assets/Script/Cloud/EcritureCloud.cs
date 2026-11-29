@@ -1086,21 +1086,42 @@ public static class EcritureCloud
             catch (Exception ex) { Debug.LogWarning("[Verrou] Bandeaux : " + ex.Message); }
         }
 
-        /// Bandeau ambre posé en haut de la fiche, hors mise en page (n'en décale rien), avec
-        /// « Forcer la libération » pour un admin (maquette 2 du 09/10).
+        /// Tests du 28/11 (BV20) : le bandeau du BÂTIMENT est posé par-dessus toutes ses vues ; sur la fiche d'un locataire (VueLocataire),
+        /// il disait « lecture seule » pour un locataire qui n'est pas tenu : il s'y cache, seul le bandeau du locataire tenu reste.
+        class BandeauBatiment : MonoBehaviour
+        {
+            public GameObject vueLocataire;
+            CanvasGroup _groupe;
+            void LateUpdate()
+            {
+                // TryGetComponent, pas « GetComponent() ?? AddComponent() » : dans l'éditeur, GetComponent rend un faux null que « ?? » ne voit pas.
+                if (_groupe == null && !TryGetComponent(out _groupe)) _groupe = gameObject.AddComponent<CanvasGroup>();
+                bool cache = vueLocataire != null && vueLocataire.activeInHierarchy;
+                _groupe.alpha = cache ? 0f : 1f;
+                _groupe.blocksRaycasts = _groupe.interactable = !cache;   // « Forcer la libération » ne se clique pas à l'aveugle
+            }
+        }
+
+        /// Bandeau ambre en haut de la fiche, avec « Forcer la libération » pour un admin (maquette 2 du 09/10). Celui d'un bâtiment est
+        /// posé hors mise en page (n'en décale rien). Tests du 28/11 (BV20) : celui d'un LOCATAIRE entre dans la mise en page de sa fiche,
+        /// en tête : posé par-dessus, il recouvrait le haut de l'en-tête (nom et boutons rognés).
         static void Bandeau(PrefabBatLoc fiche, string type, LigneVerrou v)
         {
             if (fiche == null) return;
             var existant = fiche.transform.Find("BandeauVerrou");
             string texte = v == null ? null : RegleVerrou.Libelle(v.nom, v.motif, CloudClient.Date(v.pris_le) ?? DateTime.Now) + " — lecture seule";
-            if (existant != null && existant.GetChild(0).GetComponent<TMP_Text>().text == texte) { existant.SetAsLastSibling(); return; }
+            bool enTete = type == "locataire" && fiche.GetComponent<VerticalLayoutGroup>() != null;
+            if (existant != null && existant.GetChild(0).GetComponent<TMP_Text>().text == texte) { if (enTete) existant.SetAsFirstSibling(); else existant.SetAsLastSibling(); return; }
             if (existant != null) { existant.name = "BandeauVerrou (ancien)"; Destroy(existant.gameObject); }
             if (v == null) return;
 
             var brun = new Color32(0x63, 0x38, 0x06, 0xFF);
             var fond = UIFactory.Panel("BandeauVerrou", fiche.transform, new Color32(0xFA, 0xEE, 0xDA, 0xF5), false);
             fond.raycastTarget = false;
-            fond.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            var mise = fond.gameObject.AddComponent<LayoutElement>();
+            mise.ignoreLayout = !enTete;
+            if (enTete) { mise.minHeight = mise.preferredHeight = 32; mise.flexibleHeight = 0; }
+            else if (type == "batiment") fond.gameObject.AddComponent<BandeauBatiment>().vueLocataire = fiche.transform.Find("VueLocataire")?.gameObject;
             var rt = (RectTransform)fond.transform;
             rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(.5f, 1);
             rt.sizeDelta = new Vector2(0, 32); rt.anchoredPosition = Vector2.zero;
@@ -1120,7 +1141,7 @@ public static class EcritureCloud
                     $"« {nomFiche} » est en cours de modification par {detenteur}. Ses saisies non enregistrées seront perdues.",
                     () => Forcer(type, id, nomFiche), "Libérer"));
             }
-            fond.transform.SetAsLastSibling();
+            if (enTete) fond.transform.SetAsFirstSibling(); else fond.transform.SetAsLastSibling();
         }
 
         static async void Forcer(string type, string id, string nomFiche)

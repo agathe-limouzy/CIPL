@@ -20,6 +20,9 @@ public class ParcoursDepartUI : MonoBehaviour
     readonly TMP_Text[] _libelles = new TMP_Text[6];
     Button _continuer, _btnEntete;
 
+    /// Décision du 29/11 : la pastille du « Continuer » du départ quand une étape attend (Notifications, zone Départ).
+    public void MontrerNotification(NiveauNotif n) => Notifications.Montrer(_continuer, n, 16f, 6f);
+
     public void EnsureBuilt(LocatairePrefab fiche)
     {
         _fiche = fiche;
@@ -496,7 +499,7 @@ public static class DepartPanel
         ConfirmDialog.Instance?.Show("Annuler le départ",
             $"« {loc.Name} » reste dans les lieux : le dernier jour, l'état des lieux et le délai sont effacés. "
             + "Les factures déjà émises restent dans le suivi ; un loyer parti puis retiré du suivi revient dans son état "
-            + "(sauf s'il a été annulé par un avoir).",
+            + "(annulé par un avoir, il redevient « À faire » : « Refaire » émet une nouvelle facture).",
             () =>
             {
                 loc.dateSortieISO = ""; loc.dateEtatDesLieuxISO = ""; loc.etatDesLieux = "";

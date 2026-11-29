@@ -242,9 +242,12 @@ public static class ReglageService
 
     // Entête suggérée par défaut pour un type ("Loyer"/"Regul"/"Refac"/"Depot") :
     // 1re entête dont le NOM contient un mot-clé du type, sinon la 1re de la liste.
-    public static string EnteteDefautId(string type)
+    // Décision du 24/11 : type "Sortie" (décompte de sortie) : un modèle à son nom, sinon AUCUN (null) : il n'emprunte pas le modèle
+    // d'un autre document (avant : celui de la révision du dépôt, et son objet dans le PDF).
+    public static string EnteteDefautId(string type) => EnteteDefautId(type, Current.entetes);
+
+    public static string EnteteDefautId(string type, System.Collections.Generic.List<EnteteData> ents)
     {
-        var ents = Current.entetes;
         if (ents == null || ents.Count == 0) return null;
         var kw = MotsClesEntete(type);
         foreach (var e in ents)
@@ -253,7 +256,7 @@ public static class ReglageService
             foreach (var k in kw)
                 if (nom.Contains(k)) return e.id;
         }
-        return ents[0].id;
+        return type == "Sortie" ? null : ents[0].id;
     }
 
     static string[] MotsClesEntete(string type)
@@ -264,6 +267,7 @@ public static class ReglageService
             case "Regul": return new[] { "régularisation", "regularisation", "charges", "régul", "regul" };
             case "Refac": return new[] { "refacturation", "refac" };
             case "Depot": return new[] { "dépôt", "depot", "garantie" };
+            case "Sortie": return new[] { "sortie", "décompte", "decompte", "restitution" };
             default:      return new string[0];
         }
     }

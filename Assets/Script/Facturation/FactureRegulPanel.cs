@@ -85,7 +85,7 @@ public class FactureRegulPanel : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        var rt = GetComponent<RectTransform>() ?? gameObject.AddComponent<RectTransform>();
+        var rt = TryGetComponent(out RectTransform r) ? r : gameObject.AddComponent<RectTransform>();
         UIFactory.Stretch(rt);
         Build();
         gameObject.SetActive(false);
@@ -692,7 +692,8 @@ public class FactureRegulPanel : MonoBehaviour
         string repris = FactureEmission.NumeroRepris(_loc, CleFacture());
         if (_numeroPrefixe != null && _numeroId != null)
             FactureEmission.AfficherNumero(_numeroAide, _numeroPrefixe, _numeroId, repris, NumeroPrefixe(fmt, d), _loc.factureSeq,
-                                           "N° de facture — repris : cette facture a déjà ce numéro", ref _idGarde);
+                                           "N° de facture — repris : cette facture a déjà ce numéro", ref _idGarde,
+                                           FactureEmission.NumeroRefuse(_loc, CleFacture()));
         // Revue 17 (D4-10, coutures) : le titre annonce la correction, comme le loyer (la règle de l'émission : SeraUneCorrection), et
         // suit l'année et les listes cochées. Avant : rien ne disait qu'une « corrigée(X) » allait partir.
         if (_titre != null) _titre.text = $"Régularisation des charges{(FactureEmission.SeraUneCorrection(_loc, CleFacture()) ? " (correction)" : "")} · {_loc.Name ?? ""}";
@@ -955,7 +956,7 @@ public class FactureRegulPanel : MonoBehaviour
         if (parPlateforme && FactureElectronique.NotificationSeule)
         {
             FactureElectronique.ConfirmerTransmission(_emailEnvoi.text,
-                () => Finaliser(d, year, key, emission, correction, pdf, true, parPlateforme, "  Transmise par la plateforme agréée."));
+                () => Finaliser(d, year, key, emission, correction, pdf, true, parPlateforme, "  Transmission à la plateforme agréée en cours…"));
             return;
         }
 

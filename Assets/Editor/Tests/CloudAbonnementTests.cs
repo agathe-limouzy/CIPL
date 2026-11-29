@@ -53,6 +53,24 @@ public class CloudAbonnementTests
     }
 
     [Test]
+    public void Impaye_les_textes_renvoient_a_la_facture_pas_au_choix_d_une_offre()   // décision du 24/11 (BR3)
+    {
+        var e = RegleAbonnement.Etat.Expire;
+        Assert.That(RegleAbonnement.Pastille(e, 0, "mensuel", impaye: true), Is.EqualTo("Impayé"));
+        Assert.That(RegleAbonnement.Pastille(e, 0), Is.EqualTo("Expiré"));
+        StringAssert.Contains("« Paiement et factures »", RegleAbonnement.Explication(e, Fin, impaye: true));
+        StringAssert.DoesNotContain("offre", RegleAbonnement.Explication(e, Fin, impaye: true));
+        StringAssert.Contains("aucune offre", RegleAbonnement.Explication(e, Fin));
+        Assert.That(RegleAbonnement.TexteExpire(true, "x", impaye: true), Is.EqualTo("Abonnement impayé : CIPL est en lecture seule."));
+        Assert.That(RegleAbonnement.TexteExpire(false, "x", impaye: true), Is.EqualTo("Abonnement impayé : CIPL est en lecture seule. Voyez avec x (admin)."));
+        StringAssert.StartsWith("Abonnement impayé", RegleAbonnement.Refus(true, null, impaye: true));
+        // Le bandeau corail d'un impayé ouvre le portail, pas le choix d'une offre.
+        string cs = File.ReadAllText(Path.Combine("Assets", "Script", "Cloud", "AbonnementCloud.cs"));
+        StringAssert.Contains("sorte == \"refus\" || impaye ? \"Paiement et factures\"", cs);
+        StringAssert.Contains("if (sorte == \"refus\" || impaye) b?.onClick.AddListener(OuvrirPortail);", cs);
+    }
+
+    [Test]
     public void Prix_premiere_entreprise_suivantes_a_moins_30_pour_cent_et_licences()
     {
         Assert.That(RegleAbonnement.Total(3, 5), Is.EqualTo(171), "exemple du §13 : 40 + 2 × 28 + 5 × 15");

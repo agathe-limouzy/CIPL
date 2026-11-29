@@ -35,7 +35,9 @@ public static class AbonnementCloud
 
     static bool Admin => SessionCloud.Entreprise?.EstAdmin == true;
     public static bool LectureSeule => SessionCloud.Active && SessionCloud.Entreprise != null && !RegleAbonnement.PeutEcrire(Etat);
-    public static string Refus => RegleAbonnement.Refus(Admin, Courant?.admin);
+    /// Décision du 24/11 (BR3) : lecture seule alors que l'abonnement est connu chez Stripe : il est impayé (relances épuisées).
+    public static bool Impaye => LectureSeule && Courant?.abonne == true;
+    public static string Refus => RegleAbonnement.Refus(Admin, Courant?.admin, Impaye);
 
     /// Null si lu, sinon le motif. Revue 17 (D3-19) : l'état connu reste tant que la relecture n'a pas réussi (avant,
     /// `Courant = null` avant l'appel : un 500 ou un délai effaçait le bandeau « expiré » et rouvrait chaque bouton).
@@ -208,12 +210,12 @@ public static class AbonnementCloud
             bool essai = ouverte && RegleAbonnement.BandeauEssai(Etat, JoursRestants);
             // Résilié : information dès la résiliation, avertissement les 7 derniers jours (couleur différente).
             string niveau = resilie && RegleAbonnement.AlerteResilie(Echeance.Value, Aujourdhui) ? "alerte" : "";
-            string sorte = expire ? "expire" + Admin : refus ? "refus" : resilie ? "resilie" + niveau + Admin : essai ? "essai" + Admin : null;   // l'admin seul a le bouton
+            string sorte = expire ? (Impaye ? "impaye" : "expire") + Admin : refus ? "refus" : resilie ? "resilie" + niveau + Admin : essai ? "essai" + Admin : null;   // l'admin seul a le bouton
             var barre = HorsLigne.BarreOnglets();
             if (sorte != _sorte || barre == null) { if (_vue != null) Destroy(_vue); _vue = null; _sorte = sorte; }
             if (sorte == null || barre == null) return;
             if (_vue == null) Construire(barre, sorte);
-            _texte.text = expire ? RegleAbonnement.TexteExpire(Admin, Courant?.admin)
+            _texte.text = expire ? RegleAbonnement.TexteExpire(Admin, Courant?.admin, Impaye)
                         : refus ? RegleAbonnement.TexteRefusPaiement
                         : resilie ? RegleAbonnement.TexteResilie(Echeance.Value, Aujourdhui, Admin, Courant?.admin)
                         : RegleAbonnement.TexteEssai(JoursRestants, Admin, Courant?.admin);
@@ -221,14 +223,14 @@ public static class AbonnementCloud
 
         void Construire(RectTransform barre, string sorte)
         {
-            bool corail = sorte.StartsWith("expire");
+            bool impaye = sorte.StartsWith("impaye"), corail = impaye || sorte.StartsWith("expire");   // 24/11 : impayé = corail, bouton vers le portail
             bool info = sorte.StartsWith("resilie") && !sorte.Contains("alerte");   // résilié, plus de 7 jours avant : simple information
             Color fond = corail ? UITheme.AlerteClair : info ? UITheme.PrimaireClair : UITheme.AttentionClair;
             Color encre = corail ? UITheme.AlerteTexte : info ? UITheme.Primaire : UITheme.AttentionTexte;
-            string bouton = !Admin ? null : sorte == "refus" ? "Paiement et factures" : corail ? "Choisir l'abonnement"
+            string bouton = !Admin ? null : sorte == "refus" || impaye ? "Paiement et factures" : corail ? "Choisir l'abonnement"
                           : sorte.StartsWith("resilie") ? "Reprendre l'abonnement" : "Voir l'abonnement";
             _vue = HorsLigne.NouveauBandeau(barre, "BandeauAbonnement", fond, encre, bouton, Color.white, encre, out _texte, out var b);
-            if (sorte == "refus") b?.onClick.AddListener(OuvrirPortail);
+            if (sorte == "refus" || impaye) b?.onClick.AddListener(OuvrirPortail);
             else if (sorte.StartsWith("resilie")) b?.onClick.AddListener(ConfirmerReprise);
             else b?.onClick.AddListener(() => ReglagePanel.OuvrirOnglet(ReglagePanel.OAbonnement));
         }

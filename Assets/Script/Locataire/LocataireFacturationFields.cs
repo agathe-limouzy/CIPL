@@ -23,6 +23,7 @@ public class LocataireFacturationFields : MonoBehaviour
     GameObject _depotBadge;   // pastille « Révision à faire » (bandeau Dépôt)
     TMP_Text _depotBtnLbl;    // « Initialiser » tant que le dépôt ne l'est pas, puis « Réviser »
     GameObject _pastilleLoyer, _pastilleRegul, _pastilleDepot;   // rappels sur les boutons d'action
+    GameObject _btnRegul;   // « Régularisation des charges » : masqué sans provision pour charges (RefreshAlertes)
     TMP_Text _btnDepotFactLbl;   // « Révision du dépôt (facture) », ou « Décompte de sortie » après le départ
     UnityEngine.UI.Button _depotBtn;   // « Réviser » de la carte Dépôt, désactivé après le départ
 
@@ -333,12 +334,21 @@ public class LocataireFacturationFields : MonoBehaviour
         var bRegul = GridBtn(row1.transform, "Régularisation des charges", FactAccent, () => FactureRegulPanel.OpenRegul(_fiche));
         GridBtn(row1.transform, "Refacturation d'une charge", UITheme.Hex("#7A5AA6"), () => FactureRefacPanel.OpenRefac(_fiche));
         // Une fois le départ saisi, ce bouton ouvre le décompte de sortie (libellé : RefreshAlertes).
-        var bDepot = GridBtn(row1.transform, "Révision du dépôt (facture)", DepotAccent, () => FactureDepotPanel.OpenDepot(_fiche));
+        // Demande du 29/11 : dépôt initialisé « pas encore demandé » : ce bouton devient « Initialisation du dépôt (facture) » et
+        // ouvre la facture du dépôt initial (sa ligne du suivi) ; une fois générée, il redevient « Révision du dépôt (facture) ».
+        var bDepot = GridBtn(row1.transform, "Révision du dépôt (facture)", DepotAccent, () =>
+        {
+            var l = _fiche != null ? _fiche.GetLocataire() : null;
+            // Après le départ, le bouton dit « Décompte de sortie » : il ouvre le décompte, même si le dépôt n'a jamais été demandé.
+            bool initial = FacturationAlertes.DepotADemander(l) && string.IsNullOrEmpty(l.dateSortieISO);
+            FactureDepotPanel.OpenDepot(_fiche, initial ? l.facturesEtat.Find(x => x != null && x.key == FacturationSuivi.CleDepotInitial) : null);
+        });
         _btnDepotFactLbl = bDepot.GetComponentInChildren<TMP_Text>(true);
 
         // Pastilles de rappel (coin haut-droit) affichées quand l'échéance est due.
         _pastilleLoyer = AddReminderDot(bLoyer);
         _pastilleRegul = AddReminderDot(bRegul);
+        _btnRegul = bRegul.gameObject;
         _pastilleDepot = AddReminderDot(bDepot);
 
         RefreshAlertes(_fiche != null ? _fiche.GetLocataire() : null);
@@ -379,6 +389,14 @@ public class LocataireFacturationFields : MonoBehaviour
         return dot.gameObject;
     }
 
+    /// Décision du 29/11 : les sections « Dépôt de garantie » et « Suivi de facturation » mises en valeur quand une action y
+    /// attend, et la pastille du bouton « Réviser » du dépôt (appelé par LocatairePrefab.MontrerNotifications).
+    public void MontrerNotifications(NiveauNotif depot, NiveauNotif suivi)
+    {
+        if (_depotBtn != null) { Notifications.Section(_depotBtn, depot); Notifications.Montrer(_depotBtn, depot, 16f, 6f); }
+        if (_suiviBody != null) Notifications.Section(_suiviBody, suivi);
+    }
+
     // Affiche les alertes d'échéance (loyer / régularisation / dépôt) en haut de la
     // carte + les pastilles de rappel sur les boutons d'action correspondants.
     public void RefreshAlertes(Locataire loc)
@@ -386,14 +404,18 @@ public class LocataireFacturationFields : MonoBehaviour
         if (_alertesBox != null)
             foreach (Transform c in _alertesBox) UnityEngine.Object.Destroy(c.gameObject);
 
-        bool loyerDue = false, regulDue = false, depotDue = false;
+        // Décision du 29/11 : le « ! » de chaque bouton prend la couleur de l'alerte (rouge urgent, orange à préparer), comme le
+        // reste du chemin (Notifications). Avant : toujours rouge.
+        NiveauNotif loyerDue = NiveauNotif.Aucun, regulDue = NiveauNotif.Aucun, depotDue = NiveauNotif.Aucun;
         if (loc != null)
             foreach (var a in FacturationAlertes.Pour(loc))
             {
-                if (a.type == FacturationAlertes.AlerteType.Loyer) loyerDue = true;
-                else if (a.type == FacturationAlertes.AlerteType.Regul) regulDue = true;
+                var niv = a.niveau == FacturationAlertes.Niveau.Urgent ? NiveauNotif.Retard : NiveauNotif.AVenir;
+                if (a.type == FacturationAlertes.AlerteType.Loyer) { if (niv > loyerDue) loyerDue = niv; }
+                else if (a.type == FacturationAlertes.AlerteType.Regul) { if (niv > regulDue) regulDue = niv; }
                 else if (a.type == FacturationAlertes.AlerteType.Depot
-                         || a.type == FacturationAlertes.AlerteType.Restitution) depotDue = true;
+                         || a.type == FacturationAlertes.AlerteType.DepotInitial
+                         || a.type == FacturationAlertes.AlerteType.Restitution) { if (niv > depotDue) depotDue = niv; }
 
                 if (_alertesBox == null) continue;
                 bool urgent = a.niveau == FacturationAlertes.Niveau.Urgent;
@@ -410,11 +432,15 @@ public class LocataireFacturationFields : MonoBehaviour
                 UIFactory.Text(panel.transform, a.message, UITheme.Role.Donnee, urgent ? UITheme.Hex("#B23A12") : UITheme.Hex("#8A6D1E"), true);
             }
 
-        if (_pastilleLoyer != null) _pastilleLoyer.SetActive(loyerDue);
-        if (_pastilleRegul != null) _pastilleRegul.SetActive(regulDue);
-        if (_pastilleDepot != null) _pastilleDepot.SetActive(depotDue);
+        Notifications.Etat(_pastilleLoyer, loyerDue);
+        Notifications.Etat(_pastilleRegul, regulDue);
+        // Tests du 29/11 (D3) : sans provision pour charges, rien à régulariser : pas de bouton (comme le suivi, l'alerte et la
+        // carte Loyer, qui suivent déjà `provisionPourCharges`). Les trois autres boutons se partagent la ligne.
+        if (_btnRegul != null) _btnRegul.SetActive(loc != null && loc.provisionPourCharges);
+        Notifications.Etat(_pastilleDepot, depotDue);
         if (_btnDepotFactLbl != null)
-            _btnDepotFactLbl.text = !string.IsNullOrEmpty(loc?.dateSortieISO) ? "Décompte de sortie" : "Révision du dépôt (facture)";
+            _btnDepotFactLbl.text = !string.IsNullOrEmpty(loc?.dateSortieISO) ? "Décompte de sortie"
+                                  : FacturationAlertes.DepotADemander(loc) ? "Initialisation du dépôt (facture)" : "Révision du dépôt (facture)";
     }
 
     // ── Clone de coquille de section de scène (liseré + CardBg + bande + icône) ──
@@ -766,7 +792,9 @@ public class LocataireFacturationFields : MonoBehaviour
         dateInput.text = DateRevisionProposee(loc, dateDefaut).ToString("dd/MM/yyyy");
 
         // Soumis à TVA → loyer TTC ; sinon → loyer HT (mémorisé sur le locataire).
-        var ttcToggle = UIFactory.Toggle(body.transform, "Locataire soumis à la TVA (loyer TTC)", loc.depotSurTTC && Tva.Soumis(loc));
+        // Décision du 28/11 (test C1) : à l'INITIALISATION, la case est décochée d'office (dépôt calculé sur le loyer hors taxes ;
+        // on la coche si le bail le prévoit). La révision reprend le choix enregistré à l'initialisation.
+        var ttcToggle = UIFactory.Toggle(body.transform, "Locataire soumis à la TVA (loyer TTC)", !init && loc.depotSurTTC && Tva.Soumis(loc));
         ttcToggle.gameObject.SetActive(Tva.Soumis(loc));   // Revue 17 (D6-06) : bail exonéré : pas de base TTC
 
         UIFactory.Text(body.transform, "Loyer par période hors charges (prérempli)", UITheme.Role.Libelle, UITheme.TexteSecondaire);

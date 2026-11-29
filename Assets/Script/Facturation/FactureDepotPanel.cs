@@ -108,7 +108,7 @@ public class FactureDepotPanel : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        var rt = GetComponent<RectTransform>() ?? gameObject.AddComponent<RectTransform>();
+        var rt = TryGetComponent(out RectTransform r) ? r : gameObject.AddComponent<RectTransform>();
         UIFactory.Stretch(rt);
         Build();
         gameObject.SetActive(false);
@@ -438,9 +438,15 @@ public class FactureDepotPanel : MonoBehaviour
         _ribDD.SetOptions(
             R.ribs.Select(r => string.IsNullOrWhiteSpace(r.name) ? "(RIB)" : r.name).ToList(),
             R.ribs.Select(r => r.id).ToList(), f?.ribId);
-        _enteteDD.SetOptions(
-            R.entetes.Select(e => string.IsNullOrWhiteSpace(e.nom) ? "(entête)" : e.nom).ToList(),
-            R.entetes.Select(e => e.id).ToList(), ReglageService.EnteteChoisi(f?.enteteId, "Depot"));
+        // Décision du 24/11 (cas BV14) : le décompte de sortie propose le modèle à son nom (« sortie », « décompte », « restitution »),
+        // sinon aucun texte (choix « — » en tête de liste) ; déjà émis, il garde le sien. Avant : le modèle mémorisé ou proposé pour la
+        // révision du dépôt, dont l'objet (« Révision du dépôt de garantie … ») s'imprimait sur le décompte.
+        var nomsEntetes = R.entetes.Select(e => string.IsNullOrWhiteSpace(e.nom) ? "(entête)" : e.nom).ToList();
+        var idsEntetes = R.entetes.Select(e => e.id).ToList();
+        if (_sortie) { nomsEntetes.Insert(0, "— (aucun texte)"); idsEntetes.Insert(0, ""); }
+        _enteteDD.SetOptions(nomsEntetes, idsEntetes,
+            !_sortie ? ReglageService.EnteteChoisi(f?.enteteId, "Depot")
+            : FacturationSuivi.EstDejaEmise(_loc, DepartLocataire.CleDecompte, out _) ? f?.enteteId : ReglageService.EnteteDefautId("Sortie"));
 
         DateTime now = DateTime.Today;
         // Revue 16c (D6-02) : la date d'aujourd'hui et une échéance à 30 jours qui suit la date tant qu'elle n'est pas
@@ -1007,7 +1013,7 @@ public class FactureDepotPanel : MonoBehaviour
         }
 
         if (FactureEmission.FichePerdue(_bat, dest)) { Close(); yield break; }   // Revue 17 (D4-07, coutures) : fiche vidée pendant l'envoi : dit au centre, rien n'est écrit
-        Finaliser(d, key, emission, correction, pdf, true, $" et envoyée à {dest}", dest);
+        Finaliser(d, key, emission, correction, pdf, true, $" et {(_sortie ? "envoyé" : "envoyée")} à {dest}", dest);   // 24/11 : un décompte s'accorde au masculin
         if (_fermerApresEnvoi) Close();   // Revue 17 (D4-07, coutures) : la fermeture demandée pendant l'envoi, une fois la facture enregistrée
     }
 

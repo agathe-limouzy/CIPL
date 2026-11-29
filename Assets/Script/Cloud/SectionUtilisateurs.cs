@@ -46,14 +46,17 @@ public class SectionUtilisateurs
     public async void Rafraichir()
     {
         var e = SessionCloud.Entreprise;
-        bool voir = SessionCloud.Active && e != null && e.EstAdmin && !HorsLigne.Actif;
+        bool voir = SessionCloud.Active && e != null && e.EstAdmin;
         _section.SetActive(voir);
         if (!voir) return;
+        // Décision du 29/11 (test BR15) : hors ligne, une phrase au lieu d'un onglet vide (avant : la section était masquée).
+        if (HorsLigne.Actif) { AttendreLaConnexion(); return; }
         int n = ++_lecture;
         Vider();
         Texte(_corps, "Lecture des utilisateurs…", UITheme.TexteSecondaire);
         var (a, erreur) = await UtilisateursCloud.LireAnnuaire();
         if (n != _lecture || _corps == null) return;
+        if (HorsLigne.Actif) { AttendreLaConnexion(); return; }   // connexion perdue pendant la lecture
         Vider();
         if (a == null) { Texte(_corps, "Liste des utilisateurs illisible : " + erreur, UITheme.Alerte); return; }
         _a = a;
@@ -61,6 +64,16 @@ public class SectionUtilisateurs
     }
 
     void Vider() { foreach (Transform c in _corps) UnityEngine.Object.Destroy(c.gameObject); }
+
+    /// Hors ligne : la phrase, puis la section se relit seule au retour de la connexion (une autre lecture l'emporte).
+    async void AttendreLaConnexion()
+    {
+        int n = ++_lecture;
+        Vider();
+        Texte(_corps, "Hors ligne : les utilisateurs s'afficheront au retour de la connexion.", UITheme.TexteSecondaire);
+        while (HorsLigne.Actif && n == _lecture && _corps != null) await System.Threading.Tasks.Task.Delay(1000);
+        if (n == _lecture && _corps != null) Rafraichir();
+    }
 
     void Construire()
     {

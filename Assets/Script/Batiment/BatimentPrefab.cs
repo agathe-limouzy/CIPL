@@ -226,6 +226,14 @@ public float GetLoyerTotal()
         }
     }
 
+    /// 24/11 : le libellé d'un état du parking dans le menu de la fiche complète.
+    public static string LibelleParking(ParkingState p) => p switch
+    {
+        ParkingState.ParkingPrive => "Parking privé",
+        ParkingState.ParkingEnCopropiete => "Parking en copropriété",
+        _ => "Aucun"
+    };
+
     public void ShowSummary()
     {
         RetirerCreationsAbandonnees();   // Revue 17 (D7a-16, lot D) : au retour au résumé
@@ -341,6 +349,7 @@ public float GetLoyerTotal()
             UIFactory.LargeurDuTexte(b);
             b.onClick.AddListener(() => { _voirAnciens = !_voirAnciens; RebuildLocataireRows(); });
         }
+        RefreshBatimentTabAlert();   // 29/11 : les lignes viennent d'être refaites, leurs pastilles aussi
     }
 
     bool _voirAnciens;   // filtre « Anciens locataires » de la liste
@@ -411,25 +420,30 @@ public float GetLoyerTotal()
     {
         if (batiment == null) return;
 
-        bool alerte = false;
-        foreach (var loc in listLocataire)
-            if (loc != null && LoyerSummaryUI.EstRevisionDue(loc)) { alerte = true; break; }
+        // Décision du 29/11 : une seule règle (Notifications), lue sur « À traiter », pour tout le chemin : l'onglet du bâtiment,
+        // « Fiche complète » et la section Objectifs pour ce qui concerne le bâtiment lui-même, puis chaque locataire : sa ligne
+        // dans le résumé, son onglet, les sections et les boutons de sa fiche. Avant : la révision en retard et les objectifs
+        // obligatoires seulement, et rien entre l'onglet et le bouton.
+        if (BatimentManager.Instance == null) return;
+        var alertes = HomeAlertCollector.Collect(new[] { this });
+        BatimentManager.Instance.menuManager?.SetTabAlert(this, Notifications.PourBatiment(alertes, listLocataire));
 
-        if (!alerte && AUnObjectifObligatoire(batiment.objectifs)) alerte = true;
-        if (!alerte)
-            foreach (var loc in listLocataire)
-                if (loc != null && !loc.archive && AUnObjectifObligatoire(loc.objectifs)) { alerte = true; break; }
+        NiveauNotif propre = Notifications.Pour(alertes, null);
+        if (summaryView != null) Notifications.Montrer(summaryView.btnFicheComplete, propre, 18f, 7f);   // hors du coin : dedans, elle mordait sur « Fiche complète »
+        Notifications.Section(objectivesManager, propre);
 
-        BatimentManager.Instance.menuManager?.SetTabAlert(this, alerte);
-    }
-
-    private static bool AUnObjectifObligatoire(ObjectiveList list)
-    {
-        if (list?.items == null) return false;
-        foreach (var o in list.items)
-            if (!o.Fait && (o.importance == Objective.Importance.Obligatoire
-                            || Objectifs.Etat(o, System.DateTime.Today) == Objectifs.EtatEcheance.EnRetard)) return true;
-        return false;
+        foreach (var kv in dictionnairelocataire)
+        {
+            if (kv.Key == null || kv.Value == null) continue;
+            menulocataire?.SetTabAlert(kv.Value, Notifications.PourLocataire(alertes, kv.Key));
+            kv.Value.MontrerNotifications(alertes);
+        }
+        if (locataireRowContainer != null)
+            foreach (var ligne in locataireRowContainer.GetComponentsInChildren<LocataireRowUI>(true))
+            {
+                var loc = listLocataire.Find(l => l != null && l.id == ligne.LocataireId);
+                ligne.SetNotification(Notifications.PourLocataire(alertes, loc));
+            }
     }
 
     public override void InitializeBatiment(Batiment newBatiment, bool NeedToModify)
@@ -468,8 +482,10 @@ public float GetLoyerTotal()
 
 
 
-        var options = System.Enum.GetNames(typeof(ParkingState))
-            .Select(name => new TMP_Dropdown.OptionData(name))
+        // 24/11 : des libellés, dans l'ordre de l'énumération (la valeur enregistrée est le rang de l'option). Avant : ses noms,
+        // « ParkingPrive », « ParkingEnCopropiete ».
+        var options = ((ParkingState[])System.Enum.GetValues(typeof(ParkingState)))
+            .Select(p => new TMP_Dropdown.OptionData(LibelleParking(p)))
             .ToList();
 
         ParkingDropdown.AddOptions(options);

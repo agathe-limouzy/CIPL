@@ -399,6 +399,14 @@ public class LocataireSuiviInline : MonoBehaviour
                 // partie ni grisée : allumé, CIPL gère la ligne ; éteint, elle est bloquée « À faire ».
                 FacturationSuivi.AvecBoutonAuto(_loc, l) ? FacturationSuivi.AutoAllume(l) : (bool?)null,
                 () => BasculerAuto(lgn));
+            // Décision du 29/11 : dépôt initialisé « pas encore demandé » : un « ! » sur le « Générer » de sa ligne, tant que sa
+            // facture n'est pas faite (FacturationAlertes.DepotADemander ; le reste du chemin suit par « À traiter »).
+            if (l.key == FacturationSuivi.CleDepotInitial && FacturationAlertes.DepotADemander(_loc))
+                foreach (var b in row.GetComponentsInChildren<Button>(true))
+                {
+                    var t = b.GetComponentInChildren<TMP_Text>(true);
+                    if (t != null && t.text == "Générer") Notifications.Montrer(b, NiveauNotif.AVenir, 16f, 6f);
+                }
         }
     }
 
@@ -600,7 +608,8 @@ public class LocataireSuiviInline : MonoBehaviour
         if (bloque != null) { ConfirmDialog.Erreur(bloque); return; }
         // Revue 17 (lot 6b, décision du 09/11) : un loyer parti puis retiré du suivi (départ annulé ou repoussé : « Refaire » revient)
         // ne se refait pas, son numéro et le PDF reçu seraient écrasés : il se remet « Envoyé » ou « Payé » par son état.
-        if (FactureEmission.RefusRetire(ligneCiblee) is string retire) { ConfirmDialog.Erreur(retire); return; }
+        // Décision du 26/11 (cas BS12) : sauf s'il a été annulé par un avoir : lui se refait, en facture neuve (ARefaireApresAvoir).
+        if (FactureEmission.RefusRetire(_loc, ligneCiblee) is string retire) { ConfirmDialog.Erreur(retire); return; }
         // D5-20 (décision du 17/11, essai D5-N2) : une facture transmise par une autre entreprise ne se corrige jamais d'ici : refus dès le
         // clic, le formulaire ne s'ouvre pas (avant : il s'ouvrait, et le refus venait à « Corriger et envoyer », après celui du RIB).
         if (FactureElectronique.RefusOrigine(ligneCiblee, ligneCiblee?.libelle) is string origine) { ConfirmDialog.Erreur(origine); return; }
@@ -654,7 +663,11 @@ public class LocataireSuiviInline : MonoBehaviour
         if (aRendre > 0f && Math.Abs(aRendre + total) > 0.005f)
             return $"reste {Montant(aRendre)}\n<size=80%><color=#5F5E5A>sur {Montant(total)}</color></size>";
         if (aRendre > 0f) return Montant(l.montant);
-        if (paye <= 0f || etat == FacturationSuivi.Etat.Paye) return Montant(l.montant);
+        // Décision du 24/11 (cas BS11) : une ligne qui n'est plus due (« Hors bail » après un retrait du suivi, période reprise,
+        // franchise) affiche son montant seul. Avant : « reste 320,00 € sur 720,00 € » à côté de « Hors bail ».
+        // Décision du 26/11 (cas BS12) : ni une ligne pas émise : un loyer retiré du suivi puis annulé par un avoir redevient « À faire »
+        // avec les versements de la facture annulée (avant : « reste — sur 756,00 € » à côté de « À faire »). Grisée : jamais émise.
+        if (!emise || paye <= 0f || etat == FacturationSuivi.Etat.Paye) return Montant(l.montant);
         return $"reste {Montant(total - paye)}\n<size=80%><color=#5F5E5A>sur {Montant(total)}</color></size>";
     }
     static string Ech(string iso) => DateTime.TryParse(iso, out var d) ? d.ToString("dd/MM/yyyy") : "—";

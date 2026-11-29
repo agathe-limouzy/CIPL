@@ -85,7 +85,7 @@ public class FactureRefacPanel : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        var rt = GetComponent<RectTransform>() ?? gameObject.AddComponent<RectTransform>();
+        var rt = TryGetComponent(out RectTransform r) ? r : gameObject.AddComponent<RectTransform>();
         UIFactory.Stretch(rt);
         Build();
         gameObject.SetActive(false);
@@ -648,7 +648,8 @@ public class FactureRefacPanel : MonoBehaviour
         string repris = FactureEmission.NumeroRepris(_loc, CleFacture());
         if (_numeroPrefixe != null && _numeroId != null)
             FactureEmission.AfficherNumero(_numeroAide, _numeroPrefixe, _numeroId, repris, NumeroPrefixe(fmt, d), _loc.factureSeq,
-                                           "N° de facture — repris : cette facture a déjà ce numéro", ref _idGarde);
+                                           "N° de facture — repris : cette facture a déjà ce numéro", ref _idGarde,
+                                           FactureEmission.NumeroRefuse(_loc, CleFacture()));
         // Revue 17 (D4-10, coutures) : le titre annonce la correction, comme le loyer (la règle de l'émission : SeraUneCorrection), et
         // suit les charges cochées. Avant : rien ne disait qu'une « corrigée(X) » allait partir.
         if (_titre != null) _titre.text = $"Refacturation de charges{(FactureEmission.SeraUneCorrection(_loc, CleFacture()) ? " (correction)" : "")} · {_loc.Name ?? ""}";
@@ -837,7 +838,7 @@ public class FactureRefacPanel : MonoBehaviour
         if (parPlateforme && FactureElectronique.NotificationSeule)
         {
             FactureElectronique.ConfirmerTransmission(_emailEnvoi.text,
-                () => Finaliser(d, sel, key, emission, correction, pdf, true, parPlateforme, "  Transmise par la plateforme agréée."));
+                () => Finaliser(d, sel, key, emission, correction, pdf, true, parPlateforme, "  Transmission à la plateforme agréée en cours…"));
             return;
         }
 
@@ -907,7 +908,7 @@ public class FactureRefacPanel : MonoBehaviour
         }
 
         if (FactureEmission.FichePerdue(_bat, dest)) { Close(); yield break; }   // Revue 17 (D4-07, coutures) : fiche vidée pendant l'envoi : dit au centre, rien n'est écrit
-        Finaliser(d, sel, key, emission, correction, pdf, true, parPlateforme, $" et envoyée à {dest}", dest);
+        Finaliser(d, sel, key, emission, correction, pdf, true, parPlateforme, $" et {(d.ttc < -0.005f ? "envoyé" : "envoyée")} à {dest}", dest);   // 26/11 : un avoir s'accorde au masculin
         if (_fermerApresEnvoi) Close();   // Revue 17 (D4-07, coutures) : la fermeture demandée pendant l'envoi, une fois la facture enregistrée
     }
 

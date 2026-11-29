@@ -83,7 +83,13 @@ public static class PappersSync
         {
             List<SocieteLocataire.Procedure> procs = null;
             yield return Bodacc(new List<string> { SocieteLocataire.Siren(loc.siretNumber) }, r => procs = r);
-            if (procs == null) yield break;   // BODACC injoignable : la tournée de demain s'en chargera
+            if (procs == null)   // BODACC injoignable : la tournée de demain s'en chargera
+            {
+                // Décision du 29/11 (test BR18) : dit à l'écran. Avant, un avertissement au journal seulement : après la saisie
+                // d'un SIRET, la fiche société n'apparaissait pas, sans un mot (le BODACC public répond parfois 429).
+                UndoToast.Instance?.ShowInfo(BodaccInjoignable(loc.Name));
+                yield break;
+            }
             yield return Appliquer(loc, procs, r => change = r, refus =>
             {
                 Debug.LogWarning($"[PappersSync] {loc.Name} : {refus}");
@@ -99,6 +105,16 @@ public static class PappersSync
             BatimentManager.Instance.SaveBatiment(bp.getBatiment(), silencieux: true);
         RafraichirFichesOuvertes();
     }
+
+    /// Décision du 29/11 : le message du bas quand le BODACC ne répond pas à l'enregistrement d'une fiche (pure, testée).
+    public static string BodaccInjoignable(string nomLocataire) =>
+        $"Le BODACC (annonces officielles) ne répond pas : la fiche société de « {nomLocataire} » n'a pas pu être lue. "
+        + "CIPL réessaiera tout seul demain, à l'ouverture.";
+
+    /// Décision du 29/11 : le même constat pendant la tournée du jour (toutes les sociétés locataires).
+    public const string BodaccInjoignableTournee =
+        "Le BODACC (annonces officielles) ne répond pas : les fiches société et les procédures n'ont pas pu être relues aujourd'hui. "
+        + "CIPL réessaiera tout seul demain, à l'ouverture.";
 
     /// Revue 17 (D7a-24, lot D) : le SIREN a changé (seuls ses chiffres comptent : « 552 032 534 00012 » = « 55203253400012 »).
     /// SaveLocataire ne relance Pappers et le BODACC que dans ce cas.
@@ -181,7 +197,12 @@ public static class PappersSync
         if (sirens.Count == 0) yield break;
         List<SocieteLocataire.Procedure> procs = null;
         yield return Bodacc(sirens, r => procs = r);
-        if (procs == null) yield break;
+        if (procs == null)
+        {
+            // Décision du 29/11 : la tournée du jour le dit aussi (une fois par jour au plus : la tournée n'est prise qu'une fois).
+            UndoToast.Instance?.ShowInfo(BodaccInjoignableTournee);
+            yield break;
+        }
 
         int majs = 0, echecs = 0;
         string arret = null;

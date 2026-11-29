@@ -128,7 +128,9 @@ public class CouturesAutourTests
     public void D6_26_le_menu_des_variables_se_place_comme_un_menu_deroulant()
     {
         string src = Src("Facturation/SlashAutocomplete.cs");
-        StringAssert.Contains("UIFactory.PlacePopup(popup, inputRT);", src, "sous le champ, ou au-dessus");
+        StringAssert.Contains("UIFactory.PlacePopup(popup, inputRT, 6f, dejaOuvert && popup.pivot.y < 0.5f);", src, "sous le champ, ou au-dessus ; déjà ouverte au-dessus, elle y reste (BV22)");
+        StringAssert.Contains("bool dejaOuvert = popup.gameObject.activeSelf;\n        popup.gameObject.SetActive(true);", src.Replace("\r\n", "\n"), "lu avant de la montrer");
+        StringAssert.Contains("UIFactory.PlacePopup(_popup, _inputRT, 6f, dejaOuvert && _popup.pivot.y < 0.5f);", Src("Maps/AdresseAutocomplete.cs"), "les suggestions d'adresse : même règle");
         StringAssert.DoesNotContain("popup.position = corners[0];", src, "plus jamais d'office sous le champ");
         StringAssert.Contains("c.gameObject.SetActive(false); Destroy(c.gameObject);", src, "la hauteur mesurée ne compte pas les anciennes lignes");
 
@@ -154,8 +156,96 @@ public class CouturesAutourTests
             UIFactory.PlacePopup(menu, champ);
             champ.GetWorldCorners(c); menu.GetWorldCorners(m);
             Assert.That(Vector3.Distance(m[1], c[0]), Is.LessThan(0.5f), "le haut du menu est posé sous le champ");
+
+            // 24/11 (cas BV22) : ouverte au-dessus, la liste réduite à une ligne y reste (avant : elle sautait sous le champ, où elle tient).
+            menu.sizeDelta = new Vector2(280f, 48f);
+            champ.anchoredPosition = new Vector2(0f, -150f);   // 128 px sous le champ : une ligne y tient
+            UIFactory.PlacePopup(menu, champ);
+            champ.GetWorldCorners(c); menu.GetWorldCorners(m);
+            Assert.That(Vector3.Distance(m[1], c[0]), Is.LessThan(0.5f), "à l'ouverture : dessous");
+            UIFactory.PlacePopup(menu, champ, 6f, true);
+            champ.GetWorldCorners(c); menu.GetWorldCorners(m);
+            Assert.That(Vector3.Distance(m[0], c[1]), Is.LessThan(0.5f), "déjà ouverte au-dessus : elle y reste");
+            champ.anchoredPosition = new Vector2(0f, 270f);    // 8 px au-dessus du champ : elle n'y tient plus
+            UIFactory.PlacePopup(menu, champ, 6f, true);
+            champ.GetWorldCorners(c); menu.GetWorldCorners(m);
+            Assert.That(Vector3.Distance(m[1], c[0]), Is.LessThan(0.5f), "plus de place au-dessus : dessous");
         }
         finally { UnityEngine.Object.DestroyImmediate(racine); }
+    }
+
+    // ── 24/11 : six remarques d'écran (parking, bandeau, cartes du bâtiment, accord, historique, texte d'exemple) ──
+
+    [Test]
+    public void Remarques_24_11_le_menu_du_parking_montre_des_libelles()
+    {
+        Assert.That(BatimentPrefab.LibelleParking(ParkingState.ParkingPrive), Is.EqualTo("Parking privé"));
+        Assert.That(BatimentPrefab.LibelleParking(ParkingState.ParkingEnCopropiete), Is.EqualTo("Parking en copropriété"));
+        Assert.That(BatimentPrefab.LibelleParking(ParkingState.Aucun), Is.EqualTo("Aucun"));
+        Assert.That(((ParkingState[])Enum.GetValues(typeof(ParkingState))).Select(p => (int)p), Is.EqualTo(new[] { 0, 1, 2 }),
+                    "l'ordre des options est celui de l'énumération : la valeur enregistrée est le rang de l'option");
+        string src = Src("Batiment/BatimentPrefab.cs");
+        StringAssert.DoesNotContain("System.Enum.GetNames(typeof(ParkingState))", src, "plus les noms de l'énumération (« ParkingPrive »)");
+        StringAssert.Contains(".Select(p => new TMP_Dropdown.OptionData(LibelleParking(p)))", src);
+    }
+
+    [Test]
+    public void Remarques_24_11_un_decompte_de_sortie_s_accorde_au_masculin()
+    {
+        var loc = new Locataire { factureDepot = new FactureInfo() };
+        var d = FactureEmission.Preparer(loc, DepartLocataire.CleDecompte, "2026/11002");
+        FactureEmission.Enregistrer(loc, DepartLocataire.CleDecompte, "Depot", d, "Décompte de sortie", "2026-12-31", "d.pdf", -400f, "rib1",
+                                    loc.factureDepot, "Décompte de sortie", true, "Décompte de sortie enregistré");
+        var c = FactureEmission.Preparer(loc, DepartLocataire.CleDecompte, "2026/11002");
+        Assert.That(c.Correction, Is.True, "pré-requis : parti, donc corrigé");
+        Assert.That(FactureEmission.Enregistrer(loc, DepartLocataire.CleDecompte, "Depot", c, "Décompte de sortie", "2026-12-31", "d2.pdf", -400f, "rib1",
+                                                loc.factureDepot, "Décompte de sortie", true),
+                    Is.EqualTo("Décompte de sortie corrigé (1) enregistré."));
+
+        var regul = new Locataire { factureRegul = new FactureInfo() };
+        var r = FactureEmission.Preparer(regul, "regul-2026", "2026/11003");
+        FactureEmission.Enregistrer(regul, "regul-2026", "Regul", r, "Régularisation 2026", "2026-12-31", "r.pdf", 100f, "rib1", regul.factureRegul, "Régularisation", true);
+        var rc = FactureEmission.Preparer(regul, "regul-2026", "2026/11003");
+        Assert.That(FactureEmission.Enregistrer(regul, "regul-2026", "Regul", rc, "Régularisation 2026", "2026-12-31", "r2.pdf", 100f, "rib1", regul.factureRegul, "Régularisation", true),
+                    Is.EqualTo("Régularisation corrigée (1) enregistrée."), "les autres documents restent au féminin");
+
+        StringAssert.Contains("$\" et {(_sortie ? \"envoyé\" : \"envoyée\")} à {dest}\", dest)", Src("Facturation/FactureDepotPanel.cs"),
+                              "« Décompte de sortie enregistré et envoyé à … »");
+    }
+
+    [Test]
+    public void Remarques_24_11_bandeau_historique_exemples_et_cartes_du_batiment()
+    {
+        StringAssert.Contains("headerSousTitre.enableWordWrapping = false; headerSousTitre.overflowMode = TextOverflowModes.Ellipsis;",
+                              Src("Locataire/LocatairePrefab.cs"), "le sous-titre du bandeau : une ligne, coupée par « … »");
+        StringAssert.Contains("headerSousTitre.margin = new Vector4(0f, -2f, 0f, -2f);", Src("Locataire/LocatairePrefab.cs"),
+                              "sans cette marge, le sous-titre (cadre de 16 pour une ligne de 16,8) ne s'affiche plus du tout");
+
+        Assert.That(InvestissementListPanel.LargeurCarte, Is.EqualTo(700f), "la fenêtre des listes : 700 de large (490 avant)");
+        Assert.That(Src("Achat/InvestissementListPanel.cs").Split(new[] { "        Elargir();" }, StringSplitOptions.None).Length - 1, Is.EqualTo(2),
+                    "à l'ouverture des achats / travaux et à celle des charges");
+
+        string loyer = Src("Facturation/FactureLoyerPanel.cs");
+        StringAssert.Contains("_provision = UIFactory.Input(mo.transform, \"\");", loyer, "pas de libellé répété dans le champ");
+        StringAssert.Contains("var inp = UIFactory.Input(_provListesBox, \"\");", loyer, "ni dans celui d'une liste (BY18)");
+
+        string resume = Src("Batiment/BatimentSummaryView.cs");
+        StringAssert.Contains("if (isActiveAndEnabled && !_remplie) { Canvas.ForceUpdateCanvases(); MesurerATraiter(); Remplir(); }", resume,
+                              "premier affichage : la hauteur des cartes dans la même image");
+        StringAssert.Contains("yield return null; yield return null;", resume, "les passes différées restent pour les rafraîchissements suivants");
+    }
+
+    // ── 24/11 (cas BZ8) : la rangée « charges comprises » du prefab ne revient pas sous le tableau de la carte « Loyer » ──
+
+    [Test]
+    public void BZ8_la_rangee_charges_comprises_du_prefab_reste_cachee_une_fois_le_tableau_construit()
+    {
+        string src = Src("RevisionLoyer/LoyerSummaryUI.cs");
+        StringAssert.Contains("if (_rowAvecCharge != null) _rowAvecCharge.SetActive(aCharges && !_compactBuilt);", src,
+                              "un second rafraîchissement (« Sauvegarder » de la fiche) ne rallume plus la rangée remplacée");
+        Assert.That(src.Split(new[] { "_rowAvecCharge.SetActive(" }, StringSplitOptions.None).Length - 1, Is.EqualTo(1), "un seul endroit la montre");
+        Assert.That(src.IndexOf("_rowAvecCharge.SetActive(", StringComparison.Ordinal), Is.LessThan(src.IndexOf("        BuildCompact();", StringComparison.Ordinal)),
+                    "au premier affichage : montrée, puis cachée par BuildCompact avec les autres encadrés");
     }
 
     // ── D6-25 : {loyer.ht}, {loyer.tva}, {loyer.ttc} sont les totaux de la facture ──

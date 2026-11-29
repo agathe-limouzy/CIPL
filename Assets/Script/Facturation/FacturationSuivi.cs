@@ -620,6 +620,32 @@ public static class FacturationSuivi
         foreach (var l in MemeFacture(loc, key)) l.factureCitee = citee.key;
     }
 
+    /// Décision du 26/11 (cas BS12 : « il faut la refaire ») : la facture NEUVE d'un loyer parti, retiré du suivi puis annulé par un
+    /// avoir (FactureEmission.ARefaireApresAvoir) repart d'une ligne vierge : ni les versements, ni les identifiants de plateforme, ni
+    /// les corrections de la facture annulée. Chaque avoir qui la citait est détaché (la clé va porter la facture neuve) et garde ce
+    /// qu'il avait à rendre : rien (facture jamais payée) : il est soldé, « Payé » ; une partie : la différence est notée en versement.
+    // ponytail: la facture annulée n'a plus de ligne dans le suivi (son PDF reste dans le dossier, son numéro sur l'avoir) ; une ligne
+    // « Annulée » à part si le registre doit la montrer.
+    public static void RepartirApresAvoir(Locataire loc, string key)
+    {
+        var rec = loc?.facturesEtat?.FirstOrDefault(x => x.key == key);
+        if (rec == null) return;
+        foreach (var avoir in loc.facturesEtat.Where(x => x != null && x.factureCitee == key).Select(x => Porteuse(loc, x.key)).Distinct().ToList())
+        {
+            float aRendre = ARembourser(loc, avoir.key);   // lu AVANT de détacher : min(|avoir|, versé sur la facture annulée) moins le déjà rendu
+            Solde(loc, avoir.key, out float total, out float paye);
+            var lignes = MemeFacture(loc, avoir.key);
+            if (lignes.Count == 0) lignes.Add(avoir);
+            foreach (var l in lignes) l.factureCitee = "";
+            if (avoir.statut != "Envoye" && avoir.statut != "Impaye") continue;   // déjà soldé (« Payé »), ou pas encore parti
+            if (aRendre <= 0.005f) { SetStatut(loc, avoir, "Paye"); continue; }
+            float enTrop = (paye - total) - aRendre;   // ce qu'un avoir sans facture citée rendrait en plus
+            if (enTrop > 0.005f)
+                (avoir.versements ??= new List<Versement>()).Add(new Versement { dateISO = DateTime.Today.ToString("yyyy-MM-dd"), montant = -enTrop });
+        }
+        loc.facturesEtat[loc.facturesEtat.IndexOf(rec)] = new FactureEtat { key = rec.key, type = rec.type, libelle = rec.libelle, echeanceISO = rec.echeanceISO };
+    }
+
     // Retour BN17 : réglée au-delà de son montant (payée, puis corrigée à la baisse) : c'est nous qui devons, rien à réclamer.
     static bool RegleeAuDela(FactureEtat f, Locataire loc)
     {

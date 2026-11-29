@@ -209,6 +209,9 @@ public class BatimentSummaryView : MonoBehaviour
         // ils placent leurs cartes par position (« après la carte identité »).
         BatimentExemple.Bandeau(Contenu, _bp);
         RefreshATraiter();
+        // 24/11 : au PREMIER affichage d'un bâtiment, la mise en page se fait dans la même image (aucune ancienne ligne à attendre) :
+        // avant, les deux cartes s'affichaient puis s'allongeaient trois images plus tard. Les passes différées restent, pour la suite.
+        if (isActiveAndEnabled && !_remplie) { Canvas.ForceUpdateCanvases(); MesurerATraiter(); Remplir(); }
         if (isActiveAndEnabled) StartCoroutine(RemplirLaVue());
 
         RefreshVignette();
@@ -414,14 +417,19 @@ public class BatimentSummaryView : MonoBehaviour
     System.Collections.IEnumerator AjusterATraiter()
     {
         yield return null;
-        if (_aTraiterRows == null || _aTraiterHauteur == null) yield break;
+        MesurerATraiter();
+    }
+
+    void MesurerATraiter()
+    {
+        if (_aTraiterRows == null || _aTraiterHauteur == null) return;
         var rt = (RectTransform)_aTraiterRows;
         LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
         float contenu = LayoutUtility.GetPreferredHeight(rt);
         _aTraiterDefil.enabled = contenu > ATRAITER_MAX + 1f;
         if (!_aTraiterDefil.enabled) rt.anchoredPosition = Vector2.zero;
         float h = Mathf.Min(contenu, ATRAITER_MAX);
-        if (Mathf.Abs(_aTraiterHauteur.preferredHeight - h) < 1f) yield break;
+        if (Mathf.Abs(_aTraiterHauteur.preferredHeight - h) < 1f) return;
         _aTraiterHauteur.minHeight = _aTraiterHauteur.preferredHeight = h;
         LayoutRebuilder.MarkLayoutForRebuild((RectTransform)_aTraiterCard);
     }
@@ -435,16 +443,24 @@ public class BatimentSummaryView : MonoBehaviour
     System.Collections.IEnumerator RemplirLaVue()
     {
         yield return null; yield return null;   // après AjusterATraiter, qui mesure sa liste à l'image suivante
+        Remplir();
+    }
+
+    bool _remplie;   // 24/11 : la rangée a déjà reçu sa hauteur une fois (le premier affichage la calcule sans attendre : Refresh)
+
+    void Remplir()
+    {
         var contenu = Contenu as RectTransform;
         var vue = contenu != null ? contenu.parent as RectTransform : null;
         var rangee = contenu != null ? contenu.Find("RowTraiterLoc") as RectTransform : null;
-        if (vue == null || rangee == null) yield break;
+        if (vue == null || rangee == null) return;
         var le = rangee.GetComponent<LayoutElement>() ?? rangee.gameObject.AddComponent<LayoutElement>();
         le.minHeight = le.preferredHeight = -1f;   // d'abord la hauteur naturelle
         LayoutRebuilder.ForceRebuildLayoutImmediate(contenu);
         float h = HauteurPourRemplir(vue.rect.height, LayoutUtility.GetPreferredHeight(contenu), LayoutUtility.GetPreferredHeight(rangee));
         le.minHeight = le.preferredHeight = h;
         LayoutRebuilder.MarkLayoutForRebuild(contenu);
+        _remplie = true;
     }
 
     void OnEnable() { StartCoroutine(RemplirLaVue()); }

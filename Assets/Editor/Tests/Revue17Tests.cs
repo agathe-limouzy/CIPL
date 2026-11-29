@@ -377,6 +377,192 @@ public class Revue17Tests
         StringAssert.Contains("Tva.PeriodeDepot(loc, loc.depotSurTTC)", Src("Locataire/LocataireFacturationFields.cs"));
     }
 
+    // ── Tests du 28/11 (B7, C1) : parcours de création repris après une relecture, case TVA du dépôt, formulaire d'un palier ──
+
+    [Test]
+    public void B7_le_depot_suit_le_loyer_meme_sur_une_fiche_relue_et_sa_case_TVA_est_decochee()
+    {
+        string fiche = Src("Locataire/LocatairePrefab.cs");
+        StringAssert.Contains("if (vientDInitialiser) ContinuerParcours();", fiche, "le dépôt suit le loyer, que la fiche soit « en création » ou non");
+        StringAssert.DoesNotContain("_enCreation && vientDInitialiser", fiche);
+        // Ce que ContinuerParcours ouvre : le dépôt tant qu'il n'est pas initialisé, plus rien ensuite.
+        var loc = new Locataire { Name = "Essai B7", dateDebutBailISO = "2026-02-01", dateFinBailISO = "2035-01-31", typeRevision = TypeRevision.Aucune, loyerAnnuel = 1200f };
+        Assert.That(ParcoursLocataire.Prochaine(loc), Is.EqualTo(ParcoursLocataire.Etape.Depot));
+        loc.depotInitialise = true;
+        Assert.That(ParcoursLocataire.Prochaine(loc), Is.EqualTo(ParcoursLocataire.Etape.Termine));
+        // C1 : case TVA décochée d'office à l'initialisation ; la révision reprend le choix enregistré.
+        StringAssert.Contains("\"Locataire soumis à la TVA (loyer TTC)\", !init && loc.depotSurTTC && Tva.Soumis(loc));", Src("Locataire/LocataireFacturationFields.cs"));
+        // Formulaire d'un palier : « Du » à la largeur de son titre, le loyer en largeur fixe.
+        string paliers = Src("RevisionLoyer/PaliersPanel.cs");
+        StringAssert.Contains("UIFactory.LE(colLoyer.gameObject, prefW: 200, flexW: 0);", paliers);
+        StringAssert.Contains("UIFactory.LE(_formDu.gameObject, prefW: Mathf.Max(150f, _formDuTitre.preferredWidth));", paliers);
+    }
+
+    [Test]
+    public void D3_sans_provision_pour_charges_pas_de_bouton_de_regularisation()
+    {
+        // Tests du 29/11 : le bouton suit `provisionPourCharges`, comme le suivi, l'alerte et la carte Loyer ; il se met à jour
+        // dès que « Modalités » est enregistré.
+        StringAssert.Contains("_btnRegul.SetActive(loc != null && loc.provisionPourCharges);", Src("Locataire/LocataireFacturationFields.cs"));
+        string fiche = Src("Locataire/LocatairePrefab.cs");
+        int debut = fiche.IndexOf("public void OnRevisionSaved()", System.StringComparison.Ordinal);
+        Assert.That(fiche.IndexOf("RafraichirAlertesFacturation();", debut, System.StringComparison.Ordinal), Is.InRange(debut, debut + 400));
+    }
+
+    [Test]
+    public void H1_une_carte_automatique_ne_contourne_pas_le_verrou_du_parcours()
+    {
+        // Tests du 29/11 : une carte « Facturer le loyer » restée affichée après un loyer remis à initialiser ouvrait le formulaire.
+        string cs = Src("General/HomeAlert.cs");
+        int ouvrir = cs.IndexOf("public static void Ouvrir(HomeAlert a)", System.StringComparison.Ordinal);
+        int verrou = cs.IndexOf("ParcoursLocataire.FacturationBloquee(a.locataire)", ouvrir, System.StringComparison.Ordinal);
+        int formulaire = cs.IndexOf("FactureLoyerPanel.OpenLoyer(", ouvrir, System.StringComparison.Ordinal);
+        Assert.That(ouvrir, Is.GreaterThan(0));
+        Assert.That(verrou, Is.GreaterThan(ouvrir));
+        Assert.That(formulaire, Is.GreaterThan(verrou), "le verrou passe avant l'ouverture du formulaire");
+        // Et les cartes automatiques de la fiche se remettent à jour avec les alertes.
+        StringAssert.Contains("GetComponentInChildren<ObjectivesManager>(true)?.RefreshList();", Src("Locataire/LocatairePrefab.cs"));
+    }
+
+    [Test]
+    public void BR15_hors_ligne_les_onglets_Abonnement_et_Utilisateurs_disent_pourquoi_ils_sont_vides()
+    {
+        // Décision du 29/11 : avant, la section était masquée hors ligne et l'onglet restait vide, sans un mot.
+        foreach (var (f, phrase) in new[] { ("Cloud/SectionAbonnement.cs", "Hors ligne : l'abonnement s'affichera au retour de la connexion."),
+                                            ("Cloud/SectionUtilisateurs.cs", "Hors ligne : les utilisateurs s'afficheront au retour de la connexion.") })
+        {
+            string cs = Src(f);
+            StringAssert.Contains(phrase, cs);
+            StringAssert.DoesNotContain("e.EstAdmin && !HorsLigne.Actif", cs, "la section n'est plus masquée hors ligne");
+            StringAssert.Contains("while (HorsLigne.Actif && n == _lecture && _corps != null)", cs, "elle se relit seule au retour de la connexion");
+        }
+    }
+
+    [Test]
+    public void BR18_le_BODACC_injoignable_se_dit_a_l_ecran_a_l_enregistrement_d_une_fiche()
+    {
+        // Décision du 29/11 : avant, un avertissement au journal seulement ; la fiche société n'apparaissait pas, sans un mot.
+        Assert.That(PappersSync.BodaccInjoignable("Sephora"), Is.EqualTo(
+            "Le BODACC (annonces officielles) ne répond pas : la fiche société de « Sephora » n'a pas pu être lue. CIPL réessaiera tout seul demain, à l'ouverture."));
+        string cs = Src("Pappers/PappersSync.cs");
+        int un = cs.IndexOf("public static IEnumerator Un(BatimentPrefab bp, Locataire loc)", System.StringComparison.Ordinal);
+        int dit = cs.IndexOf("UndoToast.Instance?.ShowInfo(BodaccInjoignable(loc.Name));", un, System.StringComparison.Ordinal);
+        int lecture = cs.IndexOf("yield return Appliquer(loc, procs", un, System.StringComparison.Ordinal);
+        Assert.That(un, Is.GreaterThan(0));
+        Assert.That(dit, Is.GreaterThan(un));
+        Assert.That(lecture, Is.GreaterThan(dit), "le message est dit avant de renoncer, dans Un");
+        // Décision du 29/11 (soir) : la tournée du jour le dit aussi.
+        StringAssert.Contains("UndoToast.Instance?.ShowInfo(BodaccInjoignableTournee);", cs);
+        StringAssert.StartsWith("Le BODACC (annonces officielles) ne répond pas : les fiches société et les procédures", PappersSync.BodaccInjoignableTournee);
+    }
+
+    [Test]
+    public void La_fermeture_attend_la_transmission_a_Super_PDP_et_une_facture_sans_PDF_se_dit_a_l_ecran()
+    {
+        // Décisions du 29/11. (1) La fermeture attend aussi une transmission à Super PDP en vol (avant : la dernière facture d'un envoi
+        // restait « À transmettre » jusqu'au lancement suivant).
+        StringAssert.Contains("public static bool EnvoiEnCours => EcritureCloud.EnvoiEnCours || FactureEnvoiAuto.EnCours || FactureElectronique.EnCours;",
+                              Src("General/FermetureGuard.cs"));
+        StringAssert.Contains("public static bool EnCours => _enCours.Count > 0;", Src("Facturation/FactureElectronique.cs"));
+        Assert.That(FactureElectronique.EnCours, Is.False, "rien en vol hors Play");
+        Assert.That(FermetureGuard.Decision(0, false, 0, envoiEnCours: true), Is.EqualTo(FermetureGuard.Choix.Attendre));
+        // (2) Une facture à envoyer sans son PDF sur ce poste : dite par le message du bas, plus seulement au journal.
+        Assert.That(FactureEnvoiAuto.MessageSansPdf(new List<string>()), Is.Null);
+        Assert.That(FactureEnvoiAuto.MessageSansPdf(new List<string> { "Starbucks / Loyer Octobre 2026" }), Is.EqualTo(
+            "Une facture à envoyer n'a pas son PDF sur ce poste : Starbucks / Loyer Octobre 2026. L'envoi sera proposé à un prochain lancement, une fois le PDF arrivé."));
+        Assert.That(FactureEnvoiAuto.MessageSansPdf(new List<string> { "A / x", "B / y", "C / z" }), Is.EqualTo(
+            "3 factures à envoyer n'ont pas leur PDF sur ce poste : A / x ; B / y et 1 autre. L'envoi sera proposé à un prochain lancement, une fois le PDF arrivé."));
+        StringAssert.Contains("if (sansPdf != null) UndoToast.Instance?.ShowInfo(sansPdf);", Src("Facturation/FactureEnvoiAuto.cs"));
+    }
+
+    [Test]
+    public void BR4_apres_le_paiement_l_abonnement_est_relu_une_seconde_fois()
+    {
+        // Test du 29/11 : lu entre « abonné » et l'écriture des licences par le serveur, l'écran gardait le total d'avant le paiement.
+        string cs = Src("Cloud/SectionAbonnement.cs");
+        int enregistre = cs.IndexOf("UndoToast.Instance?.ShowInfo(\"Abonnement enregistré.\");", System.StringComparison.Ordinal);
+        int relecture = cs.IndexOf("if (n == _attente && _corps != null && SessionCloud.Entreprise?.id == _entreprise) Rafraichir();", enregistre, System.StringComparison.Ordinal);
+        Assert.That(enregistre, Is.GreaterThan(0));
+        Assert.That(relecture, Is.InRange(enregistre, enregistre + 900), "une relecture suit « Abonnement enregistré. »");
+    }
+
+    [Test]
+    public void Notifications_une_seule_regle_de_l_onglet_au_bouton()
+    {
+        // Décisions du 29/11 : rouge = en retard ou urgent, orange = à venir, rien pour un rappel ou une tâche sans échéance proche.
+        HomeAlert A(int priorite, HomeAlert.Kind kind, Locataire loc = null, FacturationAlertes.AlerteType? fact = null)
+            => new HomeAlert { priorite = priorite, kind = kind, locataire = loc, facturation = fact };
+        Assert.That(Notifications.Niveau(A(0, HomeAlert.Kind.RevisionRetard)), Is.EqualTo(NiveauNotif.Retard));
+        Assert.That(Notifications.Niveau(A(1, HomeAlert.Kind.BailRenouvellement)), Is.EqualTo(NiveauNotif.AVenir));
+        Assert.That(Notifications.Niveau(A(2, HomeAlert.Kind.Objectif)), Is.EqualTo(NiveauNotif.AVenir), "objectif obligatoire sans date : orange");
+        Assert.That(Notifications.Niveau(A(3, HomeAlert.Kind.Objectif)), Is.EqualTo(NiveauNotif.Aucun), "rappel sans échéance proche : rien");
+        Assert.That(Notifications.Niveau(A(5, HomeAlert.Kind.Objectif)), Is.EqualTo(NiveauNotif.Aucun), "tâche sans date : rien");
+        Assert.That(Notifications.Niveau((HomeAlert)null), Is.EqualTo(NiveauNotif.Aucun));
+
+        var starbucks = new Locataire { id = "s", Name = "Starbucks" };
+        var salalal = new Locataire { id = "l", Name = "salalal" };
+        var alertes = new List<HomeAlert>
+        {
+            A(0, HomeAlert.Kind.Facturation, starbucks, FacturationAlertes.AlerteType.Loyer),   // loyer à facturer aujourd'hui
+            A(2, HomeAlert.Kind.RevisionProche, salalal),                                        // révision dans 40 jours
+            A(5, HomeAlert.Kind.Objectif),                                                       // tâche du bâtiment, sans date
+        };
+        Assert.That(Notifications.Niveau(alertes), Is.EqualTo(NiveauNotif.Retard), "l'onglet du bâtiment : le rouge l'emporte");
+        Assert.That(Notifications.Pour(alertes, starbucks), Is.EqualTo(NiveauNotif.Retard));
+        Assert.That(Notifications.Pour(alertes, new Locataire { id = "l" }), Is.EqualTo(NiveauNotif.AVenir), "même locataire relu : reconnu par son identifiant");
+        Assert.That(Notifications.Pour(alertes, null), Is.EqualTo(NiveauNotif.Aucun), "« Fiche complète » : la tâche sans date n'allume rien");
+        Assert.That(Notifications.Pour(alertes, starbucks, Notifications.Zone.Suivi), Is.EqualTo(NiveauNotif.Retard));
+        Assert.That(Notifications.Pour(alertes, starbucks, Notifications.Zone.Loyer), Is.EqualTo(NiveauNotif.Aucun));
+        Assert.That(Notifications.Pour(alertes, salalal, Notifications.Zone.Loyer), Is.EqualTo(NiveauNotif.AVenir));
+
+        // Chaque alerte a sa section.
+        Assert.That(Notifications.ZoneDe(A(0, HomeAlert.Kind.BailResiliation)), Is.EqualTo(Notifications.Zone.Bail));
+        Assert.That(Notifications.ZoneDe(A(0, HomeAlert.Kind.Facturation, null, FacturationAlertes.AlerteType.Depot)), Is.EqualTo(Notifications.Zone.Depot));
+        Assert.That(Notifications.ZoneDe(A(0, HomeAlert.Kind.Facturation, null, FacturationAlertes.AlerteType.Regul)), Is.EqualTo(Notifications.Zone.Suivi));
+        Assert.That(Notifications.ZoneDe(A(0, HomeAlert.Kind.Facturation, null, FacturationAlertes.AlerteType.Archiver)), Is.EqualTo(Notifications.Zone.Depart));
+        Assert.That(Notifications.ZoneDe(A(0, HomeAlert.Kind.Objectif)), Is.EqualTo(Notifications.Zone.Objectifs));
+
+        // Le même calcul partout : onglet, carte de l'accueil, ligne du locataire, fiche.
+        string bat = Src("Batiment/BatimentPrefab.cs");
+        StringAssert.Contains("SetTabAlert(this, Notifications.PourBatiment(alertes, listLocataire));", bat);
+        StringAssert.Contains("ligne.SetNotification(", bat);
+        StringAssert.Contains("kv.Value.MontrerNotifications(alertes);", bat);
+        StringAssert.Contains("Notifications.PourBatiment(HomeAlertCollector.Collect(new[] { bp }), bp.listLocataire)", Src("General/BatimentEtat.cs"));
+
+        // Décisions du 29/11 (soir). (1) Une fiche pas finie allume en orange sa ligne et l'onglet, sans entrer dans « À traiter ».
+        var nouveau = new Locataire { id = "n", Name = "Nouveau" };   // ni bail ni loyer : parcours à finir
+        Assert.That(ParcoursLocataire.Prochaine(nouveau), Is.Not.EqualTo(ParcoursLocataire.Etape.Termine));
+        Assert.That(Notifications.Parcours(nouveau), Is.EqualTo(NiveauNotif.AVenir));
+        Assert.That(Notifications.PourLocataire(new List<HomeAlert>(), nouveau), Is.EqualTo(NiveauNotif.AVenir));
+        Assert.That(Notifications.PourBatiment(new List<HomeAlert>(), new List<Locataire> { nouveau }), Is.EqualTo(NiveauNotif.AVenir));
+        Assert.That(Notifications.PourBatiment(alertes, new List<Locataire> { nouveau }), Is.EqualTo(NiveauNotif.Retard), "le rouge l'emporte toujours");
+        Assert.That(Notifications.Parcours(new Locataire { id = "a", archive = true }), Is.EqualTo(NiveauNotif.Aucun), "un archivé n'allume rien");
+        // (2) Les deux bandeaux de la fiche portent leur pastille sur « Continuer ».
+        string ficheLoc = Src("Locataire/LocatairePrefab.cs");
+        StringAssert.Contains("GetComponent<ParcoursLocataireUI>()?.MontrerNotification(Notifications.Parcours(loc));", ficheLoc);
+        StringAssert.Contains("GetComponent<ParcoursDepartUI>()?.MontrerNotification(Notifications.Pour(alertes, loc, Notifications.Zone.Depart));", ficheLoc);
+        // Vu en Play le 29/11 : un dépôt à initialiser n'allume pas le suivi de facturation (vide tant que la fiche n'est pas finie).
+        StringAssert.Contains("facturationFields?.MontrerNotifications(depot, depotAFacturer > suivi ? depotAFacturer : suivi);", ficheLoc);
+        // (3) Dépôt initialisé « pas encore demandé » : signalé tant que sa facture n'est pas générée.
+        var depot = new Locataire { id = "d", Name = "Dépôt" };
+        Assert.That(FacturationAlertes.DepotADemander(depot), Is.False);
+        depot.facturesEtat = new List<FactureEtat> { new FactureEtat { key = FacturationSuivi.CleDepotInitial, type = "Depot", statut = "", montant = 360f } };
+        Assert.That(FacturationAlertes.DepotADemander(depot), Is.True, "ligne « À faire », sans numéro");
+        depot.facturesEtat[0].numero = "2026/12001";
+        Assert.That(FacturationAlertes.DepotADemander(depot), Is.False, "facture générée : plus rien à signaler");
+        depot.facturesEtat[0].numero = ""; depot.facturesEtat[0].statut = "Envoye";
+        Assert.That(FacturationAlertes.DepotADemander(depot), Is.False, "« demandé, pas encore reçu » : c'est une créance, pas une facture à générer");
+        StringAssert.Contains("if (l.key == FacturationSuivi.CleDepotInitial && FacturationAlertes.DepotADemander(_loc))", Src("Facturation/LocataireSuiviInline.cs"));
+        // La carte « Demander le dépôt de garantie » ouvre le formulaire de sa facture, comme le « Générer » de sa ligne.
+        StringAssert.Contains("FactureDepotPanel.OpenDepot(lp, a.locataire.facturesEtat?.Find(x => x.key == FacturationSuivi.CleDepotInitial));", Src("General/HomeAlert.cs"));
+        // Tant que le dépôt n'est pas demandé, le bouton du dépôt s'appelle « Initialisation du dépôt (facture) » et ouvre cette facture.
+        string champs = Src("Locataire/LocataireFacturationFields.cs");
+        StringAssert.Contains(": FacturationAlertes.DepotADemander(loc) ? \"Initialisation du dépôt (facture)\" : \"Révision du dépôt (facture)\";", champs);
+        StringAssert.Contains("bool initial = FacturationAlertes.DepotADemander(l) && string.IsNullOrEmpty(l.dateSortieISO);", champs);   // après le départ : décompte de sortie
+        StringAssert.Contains("FactureDepotPanel.OpenDepot(_fiche, initial ? l.facturesEtat.Find(x => x != null && x.key == FacturationSuivi.CleDepotInitial) : null);", champs);
+        StringAssert.Contains("|| a.type == FacturationAlertes.AlerteType.DepotInitial", champs);
+    }
+
     [Test]
     public void D6_07_la_correction_reprend_les_provisions_de_sa_facture()
     {
@@ -386,7 +572,7 @@ public class Revue17Tests
         ligne.provisionsConnues = false;
         Assert.That(FactureLoyerPanel.ProvisionProposee(f, 100f, ligne), Is.EqualTo(80f), "ligne émise avant : la dernière facture");
         Assert.That(FactureLoyerPanel.ProvisionProposee(f, 100f, null), Is.EqualTo(100f), "hors correction : la fiche");
-        StringAssert.Contains("var memo = memos?.Find(", Src("Facturation/FactureLoyerPanel.cs"), "les listes aussi");
+        StringAssert.Contains("v = ProvisionListeProposee(memos, listeId, fiche);", Src("Facturation/FactureLoyerPanel.cs"), "les listes aussi (26/11 : 0 pour une liste absente de la facture)");
     }
 
     [Test]

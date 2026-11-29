@@ -11,7 +11,13 @@ using UnityEngine;
 public static class FacturationAlertes
 {
     public enum Niveau { Attention, Urgent }
-    public enum AlerteType { Loyer, Regul, Depot, Depart, Restitution, Archiver }
+    public enum AlerteType { Loyer, Regul, Depot, Depart, Restitution, Archiver, DepotInitial }
+
+    /// Décision du 29/11 : le dépôt a été initialisé « pas encore demandé » et sa facture n'est pas faite : la ligne « Dépôt de
+    /// garantie » du suivi est encore « À faire ». Signalé jusqu'à ce que la facture soit générée (ou l'état changé à la main).
+    public static bool DepotADemander(Locataire loc) =>
+        loc?.facturesEtat != null && loc.facturesEtat.Any(r => r != null && r.key == FacturationSuivi.CleDepotInitial
+                                                                 && string.IsNullOrEmpty(r.statut) && string.IsNullOrEmpty(r.numero));
 
     public struct Alerte
     {
@@ -111,6 +117,11 @@ public static class FacturationAlertes
                 res.Add(new Alerte { niveau = Niveau.Attention, type = AlerteType.Depot,
                     message = $"Révision du dépôt à préparer (date limite {D:dd/MM/yyyy})." });
         }
+
+        // ── Dépôt initialisé « pas encore demandé » (décision du 29/11) : sa facture reste à générer depuis le suivi ──
+        if (DepotADemander(loc))
+            res.Add(new Alerte { niveau = Niveau.Attention, type = AlerteType.DepotInitial, cle = FacturationSuivi.CleDepotInitial,
+                message = "Dépôt de garantie à demander : générez sa facture (« Générer » sur sa ligne du suivi)." });
 
         // ── Départ du locataire (décisions du 01/10) ──
         // Lot F (décision du 16/11) : elle ne cite que ce qui reste, et se tait quand le décompte est fait et l'état des lieux réglé.
