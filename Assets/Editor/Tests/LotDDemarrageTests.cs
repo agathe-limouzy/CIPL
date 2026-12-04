@@ -115,7 +115,7 @@ public class LotDDemarrageTests
                     "le nouveau dossier n'est retenu qu'après la réponse");
         string ecran = Corps(Src("Cloud/EcransCloud.cs"), "public static Task<bool> DossierLocalIntrouvable(");
         StringAssert.Contains("$\"Le dossier des documents ({chemin}) est introuvable.\"", ecran);
-        StringAssert.Contains("\"Utiliser Documents\\\\CIPL\"", ecran);
+        StringAssert.Contains("\"Utiliser Documents\\\\\" + Marque.DossierDocuments", ecran);
         StringAssert.Contains("\"Réessayer\"", ecran);
         // Retour de BW18 (14/11) : après un « Réessayer » sans effet, la fenêtre le dit.
         Assert.That(EcransCloud.TexteToujoursIntrouvable(null), Is.Null, "premier affichage : pas de ligne");

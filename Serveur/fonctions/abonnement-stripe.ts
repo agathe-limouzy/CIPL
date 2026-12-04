@@ -23,9 +23,9 @@ const RETOUR = `${URL_PROJET}/functions/v1/stripe-webhook?retour=`;
 // l'ancien dans Stripe (il disparaît des recherches) : le nouveau est créé au prochain paiement.
 const PRIX: Record<string, number> = { entreprise: 4000, entreprise_suivante: 2800, licence: 1500 };
 const NOMS: Record<string, string> = {
-  entreprise: "CIPL — entreprise",
-  entreprise_suivante: "CIPL — entreprise supplémentaire (-30 %)",
-  licence: "CIPL — licence utilisateur",
+  entreprise: "Cilapp — entreprise",
+  entreprise_suivante: "Cilapp — entreprise supplémentaire (-30 %)",
+  licence: "Cilapp — licence utilisateur",
 };
 
 const json = (corps: unknown, status = 200) =>

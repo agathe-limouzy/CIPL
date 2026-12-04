@@ -385,6 +385,8 @@ Tous les appels réseau passent par `UnityWebRequest` dans des coroutines, sauf 
 
 ## 11. Conventions de code
 
+- **Nom commercial (03/12/2026)** : le produit s'appelle « Cilapp ». Aucun texte visible n'écrit le nom en dur : il se lit dans `Marque.Nom` (`Assets/Script/General/Marque.cs`), le dossier des documents dans `Marque.DossierDocuments`. « CIPL » reste l'identité interne (dossier caché, registre, `CIPL.exe`, `CIPL_entreprise.json`) et le nom de la société familiale. Un test parcourt le code et refuse tout « CIPL » visible (`Revue17Tests.Nom_commercial_aucun_texte_visible_n_ecrit_CIPL_en_dur`). Côté serveur, le nom est écrit en toutes lettres dans quatre fonctions.
+
 - **Français partout** (types, méthodes, champs, commentaires, messages). Les commentaires expliquent **pourquoi**, souvent avec l'histoire du défaut qui a motivé le code : ne pas les supprimer sans raison.
 - **Une règle, un seul endroit.** Quand une règle était recopiée dans plusieurs écrans, elle a fini fausse dans l'un d'eux (H2, H2-bis, la garde « Quittance »…). Les règles vivent dans des classes statiques (`FactureEmission`, `Loyers`, `FacturationSuivi`, `ListesCharges`, `ParcoursLocataire`), et les écrans les appellent.
 - **Aucun échec silencieux.** Pas de `catch {}` vide sur un chemin de données. Une écriture ratée se signale (`AtomicFile` renvoie `false`), un fichier illisible est listé, une donnée incohérente est tracée par `Debug.LogWarning`.

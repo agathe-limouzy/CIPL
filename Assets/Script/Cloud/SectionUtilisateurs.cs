@@ -270,7 +270,7 @@ public class SectionUtilisateurs
     {
         ConfirmDialog.Instance?.Show($"Retirer {Nom(m)} ?",
             $"{Nom(m)} perd l'accès à toutes les entreprises du groupe, et sa licence se libère. " +
-            "Si CIPL est ouvert chez elle ou lui, il se ferme sur l'entreprise dans les 30 secondes.",
+            "Si " + Marque.Nom + " est ouvert chez elle ou lui, il se ferme sur l'entreprise dans les 30 secondes.",
             async () =>
             {
                 var res = await UtilisateursCloud.Retirer(m.user_id);

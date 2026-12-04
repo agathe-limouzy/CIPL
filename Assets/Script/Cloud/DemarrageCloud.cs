@@ -21,7 +21,7 @@ public static class DemarrageCloud
         if (!SessionCloud.Configure)
         {
             // Revue 16c (D3-01) : le projet de CIPL est compilé (CloudDefaut) ; ce cas ne reste possible qu'en développement.
-            ConfirmDialog.Erreur("CIPL n'est pas configuré pour le cloud : réinstallez-le. (Développement : menu CIPL › Essai cloud.)");
+            ConfirmDialog.Erreur(Marque.Nom + " n'est pas configuré pour le cloud : réinstallez-le. (Développement : menu CIPL › Essai cloud.)");
             return;
         }
         try
@@ -36,6 +36,7 @@ public static class DemarrageCloud
                 await EcransCloud.Connexion(Canvas);
             }
             Debug.Log("[Cloud] Connecté(e) : " + SessionCloud.Session?.user?.email);
+            if (!await ConditionsAcceptees()) { SeDeconnecter(); return; }   // étape 17 : « Se déconnecter » ramène à l'écran de connexion
             await OuvrirUneEntreprise(forcerChoix: false);
         }
         catch (Exception e)
@@ -43,6 +44,42 @@ public static class DemarrageCloud
             Debug.LogException(e);
             ConfirmDialog.Erreur("Démarrage sur le cloud impossible : " + e.Message);
         }
+    }
+
+    // ── Conditions générales (étape 17, décision du 03/12/2026 : « Une fenêtre à l'ouverture ») ──────────────────
+
+    [Serializable] class PVersion { public string p_version; }
+    [Serializable] class RConditions { public bool ok; public bool acceptee; }
+
+    /// Faut-il demander l'accord ? Seulement si les textes sont en ligne ET si le serveur a répondu « pas encore accepté ».
+    /// Serveur muet (hors ligne, Serveur/etape17e_supabase.sql pas passé) : `acceptee` est null et personne n'est bloqué ;
+    /// la question reviendra à la connexion suivante.
+    public static bool ConditionsADemander(bool publiees, bool? acceptee) => publiees && acceptee == false;
+
+    /// Vrai : on continue ; faux : la personne a choisi « Se déconnecter ». L'accord est gardé au serveur, par version.
+    static async Task<bool> ConditionsAcceptees()
+    {
+        if (!Marque.ConditionsPubliees) return true;
+        var version = new PVersion { p_version = Marque.VersionConditions };
+        bool? acceptee = null;
+        try
+        {
+            var r = await CloudClient.Fonction(SessionCloud.Url, SessionCloud.Cle, await SessionCloud.Jeton(), "conditions_acceptees", version);
+            var lu = r.Ok ? JsonUtility.FromJson<RConditions>(r.Corps) : null;
+            if (lu != null && lu.ok) acceptee = lu.acceptee;
+            else Debug.LogWarning("[Cloud] Conditions générales : accord illisible (" + (r.Ok ? r.Corps : r.Erreur) + ")");
+        }
+        catch (Exception e) { Debug.LogWarning("[Cloud] Conditions générales : " + e.Message); }
+        if (!ConditionsADemander(true, acceptee)) return true;
+
+        if (!await EcransCloud.Conditions(Canvas, Marque.AdresseConditions, Marque.AdresseConfidentialite)) return false;
+        try
+        {
+            var r = await CloudClient.Fonction(SessionCloud.Url, SessionCloud.Cle, await SessionCloud.Jeton(), "accepter_conditions", version);
+            if (!r.Ok) Debug.LogWarning("[Cloud] Conditions générales : accord non enregistré, il sera redemandé (" + r.Erreur + ")");
+        }
+        catch (Exception e) { Debug.LogWarning("[Cloud] Conditions générales : accord non enregistré, il sera redemandé (" + e.Message + ")"); }
+        return true;
     }
 
     public static void MenuCompte() =>
@@ -340,7 +377,7 @@ public static class DemarrageCloud
     /// défaut : c'est celle d'une autre entreprise (« Mon entreprise »).
     /// Revue 17 (D2-19, lot D) : ni le dossier d'une autre entreprise de même nom (« nom (2) » alors : DossierEntreprise.DossierLibre).
     public static string DossierLocal(EntrepriseCloud e) =>
-        DossierEntreprise.DossierLibre(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "CIPL"),
+        DossierEntreprise.DossierLibre(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Marque.DossierDocuments),
                                        DossiersDonnees.NomDossier(e.nom), e.id, ImportLocal.LireRepere);
 
     /// Revue 17 (D2-19, lot D) : le repère CIPL_entreprise.json dit à quelle entreprise est ce dossier local. Déposé à sa création, et à
@@ -521,7 +558,7 @@ public static class DemarrageCloud
         }
         ConfirmDialog.Instance?.Show("Ranger les documents dans ce dossier partagé ?",
             $"Les documents et les Réglages de ce PC seront recopiés dans :\n{dossier}\n\n" +
-            "Vos collègues le retrouveront automatiquement à leur prochain démarrage de CIPL.",
+            "Vos collègues le retrouveront automatiquement à leur prochain démarrage de " + Marque.Nom + ".",
             async () =>
             {
                 try
@@ -552,9 +589,9 @@ public static class DemarrageCloud
         var e = SessionCloud.Entreprise;
         if (e == null || !e.ModeDrive) return;
         string local = DossierLocal(e);
-        ConfirmDialog.Instance?.Show("Ranger les documents dans CIPL ?",
+        ConfirmDialog.Instance?.Show("Ranger les documents dans " + Marque.Nom + " ?",
             $"Chaque ordinateur recevra sa copie des documents (ici : {local}). Le dossier partagé n'est plus utilisé ; rien n'y est effacé.\n\n" +
-            "Vos collègues basculent à leur prochain démarrage de CIPL.",
+            "Vos collègues basculent à leur prochain démarrage de " + Marque.Nom + ".",
             async () =>
             {
                 try
@@ -565,8 +602,8 @@ public static class DemarrageCloud
                     Retenir(e.id, local, "");
                     Recharger();
                 }
-                catch (Exception ex) { Debug.LogException(ex); ConfirmDialog.Erreur("Retour dans CIPL impossible : " + ex.Message); }
-            }, "Ranger dans CIPL");
+                catch (Exception ex) { Debug.LogException(ex); ConfirmDialog.Erreur("Retour dans " + Marque.Nom + " impossible : " + ex.Message); }
+            }, "Ranger dans " + Marque.Nom);
     }
 
     /// Sur cet ordinateur : chercher de nouveau le dossier partagé (après l'avoir synchronisé).

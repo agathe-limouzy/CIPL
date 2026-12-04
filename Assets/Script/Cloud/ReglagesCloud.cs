@@ -120,8 +120,8 @@ public static class ReglagesCloud
                 ConfirmDialog.Erreur($"Réglages modifiés entre-temps par {Qui(res.nom)} : vos modifications ne sont pas enregistrées. " +
                                      "Les Réglages sont rechargés.", () => RelireMaintenant(null));
             else if (res?.refus == "application")   // Revue 17 (D2-01)
-                ConfirmDialog.Erreur("Une version plus récente de CIPL a enregistré les Réglages : mettez CIPL à jour (bandeau en haut, " +
-                                     "ou relancez CIPL) pour les enregistrer. Vos modifications ne sont pas enregistrées.", () => RelireMaintenant(null));
+                ConfirmDialog.Erreur("Une version plus récente de " + Marque.Nom + " a enregistré les Réglages : mettez " + Marque.Nom + " à jour (bandeau en haut, " +
+                                     "ou relancez " + Marque.Nom + ") pour les enregistrer. Vos modifications ne sont pas enregistrées.", () => RelireMaintenant(null));
             else if (res?.refus == "reseau")
             {
                 ConfirmDialog.Erreur(HorsLigne.Refus + " Les Réglages ne sont pas enregistrés.");

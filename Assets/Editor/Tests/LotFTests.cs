@@ -28,7 +28,7 @@ public class LotFTests
         string sansNom = Messagerie.Motif(new Messagerie.Reponse { refus = "retire" });
         StringAssert.Contains("L'autorisation de la messagerie a expiré", sansNom, "relevé le 14/11 : « L'autorisation de  a expiré »");
         StringAssert.Contains("L'autorisation de Google a expiré", Messagerie.Motif(new Messagerie.Reponse { refus = "retire" }, Messagerie.Google));
-        StringAssert.StartsWith("Google n'a pas autorisé CIPL à envoyer",
+        StringAssert.StartsWith("Google n'a pas autorisé " + Marque.Nom + " à envoyer",
             Messagerie.Clair(Messagerie.Google, 403, "{\"error\":{\"message\":\"Request had insufficient authentication scopes.\"}}"));
     }
 

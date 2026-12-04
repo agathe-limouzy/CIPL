@@ -161,9 +161,9 @@ public static class Messagerie
         return p;
     }
 
-    const string PageRetour = "<!doctype html><meta charset=utf-8><title>CIPL</title>"
+    const string PageRetour = "<!doctype html><meta charset=utf-8><title>" + Marque.Nom + "</title>"
         + "<body style=\"font-family:sans-serif;margin:3em\"><h2>C'est fait</h2>"
-        + "<p>Vous pouvez fermer cet onglet et revenir dans CIPL.</p></body>";
+        + "<p>Vous pouvez fermer cet onglet et revenir dans " + Marque.Nom + ".</p></body>";
 
     /// Attend le retour de la fenêtre. Un navigateur ouvre parfois une connexion sans rien demander
     /// (préchargement, icône) : on attend celle qui porte « code » ou « error ».
@@ -233,7 +233,7 @@ public static class Messagerie
         finally { foreach (var l in ecoutes) l.Stop(); }
     }
 
-    public const string RefusPermissionEnvoi = "Google n'a pas autorisé CIPL à envoyer des e-mails : rien n'est relié.\n"
+    public const string RefusPermissionEnvoi = "Google n'a pas autorisé " + Marque.Nom + " à envoyer des e-mails : rien n'est relié.\n"
         + "Recommencez « Se connecter avec Google » et cochez la case « Envoyer des e-mails en votre nom » dans la fenêtre de Google.";
 
     /// Vrai si Google a rendu ses permissions sans celle d'envoi. Sans paramètre « scope » au retour (Microsoft, ou Google qui
@@ -251,7 +251,7 @@ public static class Messagerie
             : $"{nom} a refusé la connexion : {erreur} {description}".Trim();
         return fournisseur != Microsoft ? refus
             : refus + "\nSi Microsoft a demandé « Approbation administrateur requise » (adresse professionnelle Microsoft 365), "
-                    + "l'administrateur de votre Microsoft 365 doit d'abord autoriser CIPL ; recommencez ensuite avec votre adresse.";
+                    + "l'administrateur de votre Microsoft 365 doit d'abord autoriser " + Marque.Nom + " ; recommencez ensuite avec votre adresse.";
     }
 
     public static async Task<string> Delier()
@@ -295,8 +295,8 @@ public static class Messagerie
         string detail = string.IsNullOrEmpty(r?.erreur) ? "" : "\nDétail technique : " + r.erreur;
         switch (r?.refus)
         {
-            case null: case "": return r == null ? "Pas de réponse du serveur de CIPL." : null;
-            case "cloud": return "Relier une adresse demande d'être connecté(e) au cloud de CIPL.";
+            case null: case "": return r == null ? "Pas de réponse du serveur de " + Marque.Nom + "." : null;
+            case "cloud": return "Relier une adresse demande d'être connecté(e) au cloud de " + Marque.Nom + ".";
             case "acces": return "Cette entreprise ne vous est pas ouverte.";
             case "admin": return "Seul un administrateur peut relier ou délier l'adresse d'envoi.";
             case "config": return $"La connexion avec {nom} n'est pas encore réglée sur le serveur (Supabase › Edge Functions › Secrets).";
@@ -378,7 +378,7 @@ public static class Messagerie
                   + "« Se déconnecter », puis reliez-la avec Microsoft, ou réglez-la en SMTP (Réglages → Intégrations → E-mail)."
             // Lot F (relevé le 14/11) : adresse reliée sans la permission d'envoi (case décochée dans la fenêtre de Google).
             : c.Contains("insufficient authentication scopes") || c.Contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT")
-                ? "Google n'a pas autorisé CIPL à envoyer des e-mails : l'admin doit relier de nouveau l'adresse (Réglages → Intégrations → E-mail) "
+                ? "Google n'a pas autorisé " + Marque.Nom + " à envoyer des e-mails : l'admin doit relier de nouveau l'adresse (Réglages → Intégrations → E-mail) "
                   + "en cochant « Envoyer des e-mails en votre nom » dans la fenêtre de Google."
             : code == 401 ? $"L'autorisation de {nom} n'est plus valable : l'admin doit relier de nouveau l'adresse (Réglages → Intégrations → E-mail)."
             : c.Contains("dailyLimitExceeded") || c.Contains("Daily user sending limit") ? "Limite d'envois du jour atteinte chez Google : réessayez demain."

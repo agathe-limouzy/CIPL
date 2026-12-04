@@ -99,10 +99,10 @@ public static class DossierEntreprise
     public static string Refus(string dossier, string entrepriseId, string nomEntreprise)
     {
         var r = ImportLocal.LireRepere(dossier);
-        if (r == null) return $"Ce dossier ne contient pas les documents d'une entreprise CIPL ({ImportLocal.NomRepere} absent).";
+        if (r == null) return $"Ce dossier ne contient pas les documents d'une entreprise {Marque.Nom} ({ImportLocal.NomRepere} absent).";
         if (r.id != entrepriseId) return $"Ce dossier est celui de « {r.nom} », pas de « {nomEntreprise} ».";
         // Revue 17 (D2-19, lot D) : avant, ce dossier n'avait pas de repère et était refusé « absent ».
-        if (r.local) return "Ce dossier est la copie des documents d'un ordinateur (mode « Dans CIPL »), pas le dossier partagé de l'entreprise.";
+        if (r.local) return "Ce dossier est la copie des documents d'un ordinateur (mode « Dans " + Marque.Nom + " »), pas le dossier partagé de l'entreprise.";
         return null;
     }
 

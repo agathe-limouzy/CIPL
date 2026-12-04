@@ -17,9 +17,9 @@ const signature = Stripe.createSubtleCryptoProvider();
 // Supabase n'affiche que du texte brut sur son adresse par défaut (pas de page HTML).
 const RETOURS: Record<string, string> = {
   // Revue 17 (D3-10) : « Moyen de paiement » : en essai, rien n'est prélevé avant la fin de l'essai.
-  paye: "Moyen de paiement enregistré. Vous pouvez fermer cette page et revenir dans CIPL : l'abonnement s'y met à jour tout seul.",
-  annule: "Paiement annulé : rien n'a été prélevé. Vous pouvez fermer cette page et revenir dans CIPL.",
-  portail: "Vous pouvez fermer cette page et revenir dans CIPL.",
+  paye: "Moyen de paiement enregistré. Vous pouvez fermer cette page et revenir dans Cilapp : l'abonnement s'y met à jour tout seul.",
+  annule: "Paiement annulé : rien n'a été prélevé. Vous pouvez fermer cette page et revenir dans Cilapp.",
+  portail: "Vous pouvez fermer cette page et revenir dans Cilapp.",
 };
 
 /** Le statut CIPL (groupes.statut) d'un abonnement Stripe. Paiement refusé : Stripe relance,

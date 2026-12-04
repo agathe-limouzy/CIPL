@@ -108,6 +108,6 @@ public class CloudUtilisateursTests
         StringAssert.Contains("K7F2-9QXD", corps);
         StringAssert.Contains("26/10/2026", corps);
         StringAssert.Contains("J'ai reçu une invitation", corps);
-        Assert.That(UtilisateursCloud.ObjetEmail("Démo CIPL"), Is.EqualTo("Invitation à rejoindre Démo CIPL sur CIPL"));
+        Assert.That(UtilisateursCloud.ObjetEmail("Démo CIPL"), Is.EqualTo("Invitation à rejoindre Démo CIPL sur " + Marque.Nom));
     }
 }

@@ -46,9 +46,10 @@ public class LieuEmissionTests
     }
 
     [Test]
-    public void Des_reglages_d_avant_gardent_St_Marcel_Paulel()
+    public void Des_reglages_sans_lieu_n_ont_plus_celui_de_la_societe_familiale()
     {
-        var r = JsonUtility.FromJson<ReglageData>("{\"phraseRetard\":\"x\"}");
-        Assert.That(r.lieuEmission, Is.EqualTo("St Marcel Paulel"));
+        // 03/12 (« Tout vide ») : la valeur d'usine est vide (la date seule). Des Réglages enregistrés avec leur lieu le gardent.
+        Assert.That(JsonUtility.FromJson<ReglageData>("{\"phraseRetard\":\"x\"}").lieuEmission, Is.Empty);
+        Assert.That(JsonUtility.FromJson<ReglageData>("{\"lieuEmission\":\"St Marcel Paulel\"}").lieuEmission, Is.EqualTo("St Marcel Paulel"));
     }
 }

@@ -92,22 +92,22 @@ public static class RegleVersion
     }
 
     public static string TexteProposee(string derniere, string actuelle) =>
-        $"Nouvelle version de CIPL : {derniere} (vous avez la {actuelle}).";
+        $"Nouvelle version de {Marque.Nom} : {derniere} (vous avez la {actuelle}).";
 
     public static string TexteObligatoire(string actuelle, string derniere) =>
-        $"Cette version de CIPL ({actuelle}) ne fonctionne plus avec le serveur. Installez la version {derniere} " +
+        $"Cette version de {Marque.Nom} ({actuelle}) ne fonctionne plus avec le serveur. Installez la version {derniere} " +
         "pour continuer : vos données ne sont pas touchées.";
 
     /// `avancement` de 0 à 1 (UnityWebRequest.downloadProgress).
     public static string TexteTelechargement(string derniere, float avancement) =>
         $"Téléchargement de la version {derniere}… {Mathf.Clamp(Mathf.RoundToInt(avancement * 100), 0, 100)} % — " +
-        "ensuite, CIPL se ferme, s'installe et se rouvre tout seul.";
+        "ensuite, " + Marque.Nom + " se ferme, s'installe et se rouvre tout seul.";
 
-    public const string TextePret = "Mise à jour prête : elle s'installe dès que CIPL se ferme, puis CIPL se rouvre.";
+    public const string TextePret = "Mise à jour prête : elle s'installe dès que " + Marque.Nom + " se ferme, puis " + Marque.Nom + " se rouvre.";
 
     /// Étape 15b (décision du 26/10) : sur Mac, la mise à jour se fait par le lien de téléchargement.
-    public const string TexteMac = "La nouvelle version se télécharge dans votre navigateur : quittez CIPL, ouvrez le fichier " +
-                                   "téléchargé, puis glissez CIPL dans Applications (« Remplacer »).";
+    public const string TexteMac = "La nouvelle version se télécharge dans votre navigateur : quittez " + Marque.Nom + ", ouvrez le fichier " +
+                                   "téléchargé, puis glissez " + Marque.Nom + " dans Applications (« Remplacer »).";
 
     /// Retour du 26/10 (Windows avait bloqué l'installeur, sans rien afficher) : la version visée est
     /// notée avant la fermeture ; au lancement suivant, toujours en dessous, l'installation a échoué.
@@ -116,5 +116,5 @@ public static class RegleVersion
 
     public static string TexteEchec(string visee, string actuelle) =>
         $"La mise à jour vers la version {visee} n'a pas pu s'installer : votre version {actuelle} fonctionne toujours. " +
-        "Vous pouvez réessayer avec « Mettre à jour ». Si cela se reproduit, Windows bloque peut-être l'installeur : signalez-le au support de CIPL.";
+        "Vous pouvez réessayer avec « Mettre à jour ». Si cela se reproduit, Windows bloque peut-être l'installeur : signalez-le au support de " + Marque.Nom + ".";
 }

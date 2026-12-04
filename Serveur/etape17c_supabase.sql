@@ -1,6 +1,10 @@
 -- Revue 17, lot B (09/11/2026) : serveur, groupe « sql ». À exécuter UNE fois dans Supabase › SQL Editor, avant le passage
 -- en réel. Mêmes signatures qu'avant : la version de CIPL en service continue de marcher, rien à faire dans l'application.
--- Relançable sans risque. Chaque fonction est recopiée de sa DERNIÈRE définition (etape16c, etape17a, etape17b, etape9b,
+-- ATTENTION (04/12/2026) : ce script redéfinit creer_entreprise_import, que etape17d_supabase.sql complète ensuite (refus
+-- « une seule entreprise » pendant l'essai). Le relancer SEUL remet l'ancienne version : après tout nouveau passage de ce
+-- script, repasser etape17d_supabase.sql, puis vérifier avec controle_etape17_serveur.sql (constaté le 04/12 : la ligne
+-- « creer_entreprise_import : une seule entreprise en essai » était « À PASSER »).
+-- Relançable à cette condition. Chaque fonction est recopiée de sa DERNIÈRE définition (etape16c, etape17a, etape17b, etape9b,
 -- etape16c4) et n'y change que ce que la fiche demande (REVUE_17/D1.md, REVUE_17/D3.md).
 -- Lot D (11/11/2026), sections 8 à 12 : même fichier, mêmes règles (REVUE_17/D2.md, REVUE_17/D1.md). Une seule fonction
 -- nouvelle, enregistrer_fiches : tant que ce script n'est pas passé, CIPL ne la trouve pas (HTTP 404) et enregistre comme

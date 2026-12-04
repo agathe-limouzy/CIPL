@@ -46,8 +46,8 @@ public class CloudAbonnementTests
     public void Expire_l_admin_est_renvoye_a_l_abonnement_les_autres_a_l_admin()
     {
         Assert.That(RegleAbonnement.TexteExpire(false, "agathe Limouzy"),
-                    Is.EqualTo("Abonnement expiré : CIPL est en lecture seule. Voyez avec agathe Limouzy (admin)."));
-        Assert.That(RegleAbonnement.TexteExpire(true, "agathe Limouzy"), Is.EqualTo("Abonnement expiré : CIPL est en lecture seule."));
+                    Is.EqualTo("Abonnement expiré : " + Marque.Nom + " est en lecture seule. Voyez avec agathe Limouzy (admin)."));
+        Assert.That(RegleAbonnement.TexteExpire(true, "agathe Limouzy"), Is.EqualTo("Abonnement expiré : " + Marque.Nom + " est en lecture seule."));
         StringAssert.Contains("Réglages › Abonnement", RegleAbonnement.Refus(true, null));
         StringAssert.Contains("votre administrateur", RegleAbonnement.Refus(false, ""));
     }
@@ -61,8 +61,8 @@ public class CloudAbonnementTests
         StringAssert.Contains("« Paiement et factures »", RegleAbonnement.Explication(e, Fin, impaye: true));
         StringAssert.DoesNotContain("offre", RegleAbonnement.Explication(e, Fin, impaye: true));
         StringAssert.Contains("aucune offre", RegleAbonnement.Explication(e, Fin));
-        Assert.That(RegleAbonnement.TexteExpire(true, "x", impaye: true), Is.EqualTo("Abonnement impayé : CIPL est en lecture seule."));
-        Assert.That(RegleAbonnement.TexteExpire(false, "x", impaye: true), Is.EqualTo("Abonnement impayé : CIPL est en lecture seule. Voyez avec x (admin)."));
+        Assert.That(RegleAbonnement.TexteExpire(true, "x", impaye: true), Is.EqualTo("Abonnement impayé : " + Marque.Nom + " est en lecture seule."));
+        Assert.That(RegleAbonnement.TexteExpire(false, "x", impaye: true), Is.EqualTo("Abonnement impayé : " + Marque.Nom + " est en lecture seule. Voyez avec x (admin)."));
         StringAssert.StartsWith("Abonnement impayé", RegleAbonnement.Refus(true, null, impaye: true));
         // Le bandeau corail d'un impayé ouvre le portail, pas le choix d'une offre.
         string cs = File.ReadAllText(Path.Combine("Assets", "Script", "Cloud", "AbonnementCloud.cs"));
@@ -179,7 +179,7 @@ public class CloudAbonnementTests
     public void Resilier_depuis_CIPL_prend_effet_a_l_echeance()
     {
         Assert.That(RegleAbonnement.TexteResiliation(new DateTime(2026, 11, 27)),
-                    Is.EqualTo("Votre abonnement reste actif jusqu'au 27/11/2026. Ensuite, CIPL passe en lecture seule pour tout le groupe. Vous pourrez le reprendre d'ici là."));
+                    Is.EqualTo("Votre abonnement reste actif jusqu'au 27/11/2026. Ensuite, " + Marque.Nom + " passe en lecture seule pour tout le groupe. Vous pourrez le reprendre d'ici là."));
         StringAssert.StartsWith("Votre abonnement reste actif jusqu'à la fin de la période en cours.", RegleAbonnement.TexteResiliation(null));
     }
 
@@ -187,7 +187,7 @@ public class CloudAbonnementTests
     public void Reprendre_l_abonnement_se_confirme_avec_la_date_du_prochain_prelevement()
     {
         Assert.That(RegleAbonnement.TexteReprise(new DateTime(2026, 11, 22)),
-                    Is.EqualTo("Votre abonnement continue après le 22/11/2026 : le prochain prélèvement aura lieu à cette date, et CIPL reste modifiable."));
+                    Is.EqualTo("Votre abonnement continue après le 22/11/2026 : le prochain prélèvement aura lieu à cette date, et " + Marque.Nom + " reste modifiable."));
         StringAssert.Contains("fin de la période en cours", RegleAbonnement.TexteReprise(null));
     }
 
@@ -203,7 +203,7 @@ public class CloudAbonnementTests
         Assert.That(RegleAbonnement.AlerteResilie(echeance, new DateTime(2026, 11, 15)), Is.True, "7 jours avant : avertissement");
 
         Assert.That(RegleAbonnement.TexteResilie(echeance, new DateTime(2026, 10, 22), admin: true, "agathe Limouzy"),
-                    Is.EqualTo("Abonnement résilié : CIPL passera en lecture seule le 22/11/2026."));
+                    Is.EqualTo("Abonnement résilié : " + Marque.Nom + " passera en lecture seule le 22/11/2026."));
         Assert.That(RegleAbonnement.TexteResilie(echeance, new DateTime(2026, 11, 19), admin: true, "agathe Limouzy"),
                     Is.EqualTo("Abonnement résilié : 3 jours restants avant la lecture seule (le 22/11/2026)."));
         Assert.That(RegleAbonnement.TexteResilie(echeance, echeance, admin: false, "agathe Limouzy"),

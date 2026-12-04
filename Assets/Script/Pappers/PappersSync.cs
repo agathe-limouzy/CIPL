@@ -109,12 +109,12 @@ public static class PappersSync
     /// Décision du 29/11 : le message du bas quand le BODACC ne répond pas à l'enregistrement d'une fiche (pure, testée).
     public static string BodaccInjoignable(string nomLocataire) =>
         $"Le BODACC (annonces officielles) ne répond pas : la fiche société de « {nomLocataire} » n'a pas pu être lue. "
-        + "CIPL réessaiera tout seul demain, à l'ouverture.";
+        + Marque.Nom + " réessaiera tout seul demain, à l'ouverture.";
 
     /// Décision du 29/11 : le même constat pendant la tournée du jour (toutes les sociétés locataires).
     public const string BodaccInjoignableTournee =
         "Le BODACC (annonces officielles) ne répond pas : les fiches société et les procédures n'ont pas pu être relues aujourd'hui. "
-        + "CIPL réessaiera tout seul demain, à l'ouverture.";
+        + Marque.Nom + " réessaiera tout seul demain, à l'ouverture.";
 
     /// Revue 17 (D7a-24, lot D) : le SIREN a changé (seuls ses chiffres comptent : « 552 032 534 00012 » = « 55203253400012 »).
     /// SaveLocataire ne relance Pappers et le BODACC que dans ce cas.
@@ -170,10 +170,10 @@ public static class PappersSync
         {
             case "quota": return QuotaAtteint;
             case "jetons": return "Pappers : crédits épuisés. Les fiches société déjà lues restent affichées et les procédures du BODACC "
-                                  + "restent signalées. Prévenez le support de CIPL.";
+                                  + "restent signalées. Prévenez le support de " + Marque.Nom + ".";
             case "cle":
             case "config": return "Pappers n'est pas configuré sur le serveur : les fiches société ne sont pas mises à jour. "
-                                  + "Les procédures du BODACC restent signalées. Prévenez le support de CIPL.";
+                                  + "Les procédures du BODACC restent signalées. Prévenez le support de " + Marque.Nom + ".";
             default: return null;
         }
     }

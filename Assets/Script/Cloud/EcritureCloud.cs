@@ -218,7 +218,7 @@ public static class EcritureCloud
     public static string MotifRefus(Resultat r, string nomFiche) => r.refus == "verrou"
         ? $"« {nomFiche} » : {RegleVerrou.Libelle(r.nom, r.motif, CloudClient.Date(r.pris_le) ?? DateTime.Now)}. Vos modifications ne sont pas enregistrées."
         : r.refus == "application"   // Revue 17 (D2-01) : une version plus récente a écrit la fiche
-        ? $"Une version plus récente de CIPL a enregistré « {nomFiche} » : mettez CIPL à jour (bandeau en haut, ou relancez CIPL) " +
+        ? $"Une version plus récente de {Marque.Nom} a enregistré « {nomFiche} » : mettez {Marque.Nom} à jour (bandeau en haut, ou relancez {Marque.Nom}) " +
           "pour l'enregistrer. Vos modifications ne sont pas enregistrées."
         : r.refus == "supprimee"   // revue 16c, D2-15 : la fiche n'existe plus (le serveur le dit depuis etape16c4)
         ? $"« {nomFiche} » a été supprimé entre-temps par un collègue : vos modifications ne sont pas enregistrées."
@@ -312,8 +312,8 @@ public static class EcritureCloud
     // l'ancien bâtiment le tient encore : il reste périmé, comme avant.
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Batiment, object> _perimes =
         new System.Runtime.CompilerServices.ConditionalWeakTable<Batiment, object>();
-    static readonly object Marque = new object();
-    public static void Perimer(Batiment b) { if (b != null) _perimes.GetValue(b, _ => Marque); }
+    static readonly object SignePerime = new object();   // renommé le 03/12/2026 : « Marque » est désormais la classe du nom commercial
+    public static void Perimer(Batiment b) { if (b != null) _perimes.GetValue(b, _ => SignePerime); }
     public static bool Perime(Batiment b) => b != null && _perimes.TryGetValue(b, out _);
 
     /// Fiches que j'ai supprimées : leur écho (sans auteur) ne doit pas passer pour un collègue.

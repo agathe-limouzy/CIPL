@@ -119,7 +119,7 @@ public static class EcransCloud
 
     static void AfficherConnexion(Canvas canvas, TaskCompletionSource<bool> fin, string emailAvant = null)
     {
-        var (voile, carte) = Fenetre(canvas, "CIPL — Connexion", 540, true);
+        var (voile, carte) = Fenetre(canvas, Marque.Nom + " — Connexion", 540, true);
         var corps = UIFactory.VBox(carte.transform, 12, 18, 18, 16, 6, "Corps");
 
         var email = DepartPanel.Champ(corps.transform, "E-mail", "vous@entreprise.fr", 1f);
@@ -135,6 +135,7 @@ public static class EcransCloud
             UnityEngine.Object.Destroy(voile.gameObject);
             AfficherMotDePasse(canvas, email.text, false, e => AfficherConnexion(canvas, fin, e), () => fin.TrySetResult(true));
         });
+        LiensConditions(corps.transform);   // étape 17 : seulement quand les textes sont en ligne
 
         var pied = Pied(carte.transform);
         // Étape 9b : un collègue invité crée ici son compte avec le code reçu par e-mail.
@@ -186,10 +187,10 @@ public static class EcransCloud
     /// et son mot de passe. Le compte est créé (ou, s'il existe, ouvert), puis l'invitation acceptée.
     static void AfficherInvitation(Canvas canvas, TaskCompletionSource<bool> fin)
     {
-        var (voile, carte) = Fenetre(canvas, "CIPL — J'ai reçu une invitation", 440, true);
+        var (voile, carte) = Fenetre(canvas, Marque.Nom + " — J'ai reçu une invitation", 440, true);
         var corps = UIFactory.VBox(carte.transform, 12, 18, 18, 16, 6, "Corps");
         UIFactory.Text(corps.transform, "Saisissez l'adresse qui a reçu l'invitation et le code de l'e-mail, " +
-                       "puis choisissez votre mot de passe. Vous avez déjà un compte CIPL : saisissez votre mot de passe actuel.",
+                       "puis choisissez votre mot de passe. Vous avez déjà un compte " + Marque.Nom + " : saisissez votre mot de passe actuel.",
                        UITheme.Role.Aide, UITheme.TexteSecondaire);
         var email = DepartPanel.Champ(corps.transform, "E-mail", "vous@entreprise.fr", 1f);
         email.contentType = TMP_InputField.ContentType.EmailAddress;
@@ -251,7 +252,7 @@ public static class EcransCloud
     /// de passe est changé et la session ouverte. Un refus laisse la fenêtre telle quelle.
     static void AfficherMotDePasse(Canvas canvas, string emailDepart, bool connecte, Action<string> retour, Action reussi)
     {
-        var (voile, carte) = Fenetre(canvas, connecte ? "CIPL — Changer mon mot de passe" : "CIPL — Mot de passe oublié", 440, !connecte);
+        var (voile, carte) = Fenetre(canvas, connecte ? Marque.Nom + " — Changer mon mot de passe" : Marque.Nom + " — Mot de passe oublié", 440, !connecte);
         var corps = UIFactory.VBox(carte.transform, 12, 18, 18, 16, 6, "Corps");
         var aide = UIFactory.Text(corps.transform, connecte ? "Un code vous sera envoyé à l'adresse de votre compte."
                                                             : "Saisissez l'adresse de votre compte : un code vous sera envoyé par e-mail.",
@@ -340,7 +341,7 @@ public static class EcransCloud
     /// nouvelle entreprise s'ouvre (vide). Un refus laisse la fenêtre telle quelle.
     static void AfficherInscription(Canvas canvas, string emailDepart, Action<string> retour, Action reussi)
     {
-        var (voile, carte) = Fenetre(canvas, "CIPL — Créer mon compte", 480, true);
+        var (voile, carte) = Fenetre(canvas, Marque.Nom + " — Créer mon compte", 480, true);
         var corps = UIFactory.VBox(carte.transform, 10, 18, 18, 14, 6, "Corps");
 
         UIFactory.Text(corps.transform, "Vous gérez des biens en tant que", UITheme.Role.Libelle, UITheme.TexteSecondaire);
@@ -498,7 +499,7 @@ public static class EcransCloud
                 if (refus != null) { Refuser(zones, refus, champs); return; }
                 mdp.text = mdp2.text = "";
                 UnityEngine.Object.Destroy(voile.gameObject);
-                UndoToast.Instance?.ShowInfo($"Bienvenue sur CIPL : « {entreprise.text.Trim()} » est créée, essai gratuit de 14 jours.");
+                UndoToast.Instance?.ShowInfo($"Bienvenue sur {Marque.Nom} : « {entreprise.text.Trim()} » est créée, essai gratuit de 14 jours.");
                 reussi?.Invoke();
             }
             finally { enCours = false; if (principal != null) principal.interactable = true; }
@@ -647,7 +648,7 @@ public static class EcransCloud
                               Func<ImportLocal.Source, ImportLocal.Etat, Action<string>, Task<string>> importer)
     {
         var fin = new TaskCompletionSource<bool>();
-        var (voile, carte) = Fenetre(canvas, "Bienvenue sur CIPL en ligne", 520, true);
+        var (voile, carte) = Fenetre(canvas, "Bienvenue sur " + Marque.Nom + " en ligne", 520, true);
         var corps = UIFactory.VBox(carte.transform, 10, 18, 18, 14, 6, "Corps");
 
         bool reprise = sources.Any(s => s.etat == ImportLocal.Etat.AReprendre);
@@ -687,7 +688,7 @@ public static class EcransCloud
                 string refus = await importer(c.s, c.e, msg => etat.text = msg);
                 if (refus != null)
                 {
-                    ConfirmDialog.Erreur($"Import de « {c.s.Nom} » interrompu : {refus}\nRelancez CIPL pour le reprendre.");
+                    ConfirmDialog.Erreur($"Import de « {c.s.Nom} » interrompu : {refus}\nRelancez {Marque.Nom} pour le reprendre.");
                     break;
                 }
             }
@@ -732,7 +733,7 @@ public static class EcransCloud
         var fin = new TaskCompletionSource<ChoixDossier>();
         var (voile, carte) = Fenetre(canvas, $"Documents de {nomEntreprise}", 520, false);
         var corps = UIFactory.VBox(carte.transform, 8, 18, 18, 14, 6, "Corps");
-        UIFactory.Text(corps.transform, "L'admin range les documents dans un Drive partagé, mais CIPL ne le trouve pas sur cet ordinateur.",
+        UIFactory.Text(corps.transform, "L'admin range les documents dans un Drive partagé, mais " + Marque.Nom + " ne le trouve pas sur cet ordinateur.",
                        UITheme.Role.Donnee, UITheme.TextePrincipal);
         UIFactory.Text(corps.transform, "Ouvrez ce Drive dans votre navigateur et cliquez sur « Synchroniser », puis « Rechercher à nouveau ».",
                        UITheme.Role.Aide, UITheme.TexteSecondaire);
@@ -762,10 +763,10 @@ public static class EcransCloud
         if (TexteToujoursIntrouvable(dernierEssai) is string essai)
             UIFactory.Text(corps.transform, essai, UITheme.Role.Donnee, UITheme.Erreur);
         UIFactory.Text(corps.transform, "S'il est sur un disque externe ou un lecteur réseau, rebranchez-le, puis « Réessayer ». " +
-                       "« Utiliser Documents\\CIPL » : les documents sont téléchargés de nouveau depuis le cloud dans Documents\\CIPL, " +
+                       "« Utiliser Documents\\" + Marque.DossierDocuments + " » : les documents sont téléchargés de nouveau depuis le cloud dans Documents\\" + Marque.DossierDocuments + ", " +
                        "et l'ancien dossier n'est plus utilisé.", UITheme.Role.Aide, UITheme.TexteSecondaire);
         var pied = Pied(carte.transform);
-        var utiliser = Bouton(pied.transform, "Utiliser Documents\\CIPL", false);
+        var utiliser = Bouton(pied.transform, "Utiliser Documents\\" + Marque.DossierDocuments, false);
         var reessayer = Bouton(pied.transform, "Réessayer", true);
         void Repondre(bool r) { UnityEngine.Object.Destroy(voile.gameObject); fin.TrySetResult(r); }
         utiliser.onClick.AddListener(() => Repondre(false));
@@ -839,9 +840,10 @@ public static class EcransCloud
             UnityEngine.Object.Destroy(voile.gameObject);
             AfficherCode(canvas, _ => FermetureGuard.ConfirmerPerteSaisies("Changer d'entreprise", changer));
         });
+        LiensConditions(corps.transform);   // étape 17
         // Étape 15 (maquette 4 du 26/10) : la version installée, pour le support et les mises à jour.
         // Revue visuelle du 16/11 (V-11) : après les liens (elle était posée entre deux d'entre eux).
-        UIFactory.Text(corps.transform, "CIPL version " + Application.version, UITheme.Role.Aide, UITheme.TexteSecondaire);
+        UIFactory.Text(corps.transform, Marque.Nom + " version " + Application.version, UITheme.Role.Aide, UITheme.TexteSecondaire);
 
         var pied = UIFactory.HBox(carte.transform, 8, false, "Pied");
         pied.padding = new RectOffset(18, 18, 6, 16);
@@ -858,6 +860,38 @@ public static class EcransCloud
         deco.onClick.AddListener(() => { fermerVoile(); FermetureGuard.ConfirmerPerteSaisies("Se déconnecter", deconnecter); });
     }
 
+    // ── 4 bis. Conditions générales (étape 17, décision du 03/12/2026 : « Une fenêtre à l'ouverture ») ──
+
+    /// Les deux textes, sur le site : écran de connexion et menu Compte. Rien tant qu'ils ne sont pas en ligne.
+    static void LiensConditions(Transform parent)
+    {
+        if (!Marque.ConditionsPubliees) return;
+        Lien(parent, "Conditions générales").onClick.AddListener(() => Application.OpenURL(Marque.AdresseConditions));
+        Lien(parent, "Politique de confidentialité").onClick.AddListener(() => Application.OpenURL(Marque.AdresseConfidentialite));
+    }
+
+    /// Après la connexion, avant le choix de l'entreprise : lire et accepter les deux textes pour utiliser l'application.
+    /// Vrai : acceptés ; faux : « Se déconnecter ». « Continuer » reste grisé tant que la case n'est pas cochée.
+    public static Task<bool> Conditions(Canvas canvas, string adresseConditions, string adresseConfidentialite)
+    {
+        var fin = new TaskCompletionSource<bool>();
+        var (voile, carte) = Fenetre(canvas, Marque.Nom + " — Conditions générales", 480, true);
+        var corps = UIFactory.VBox(carte.transform, 10, 18, 18, 14, 6, "Corps");
+        UIFactory.Text(corps.transform, "Pour utiliser " + Marque.Nom + ", lisez et acceptez ces deux textes :", UITheme.Role.Donnee, UITheme.TextePrincipal);
+        Lien(corps.transform, "Les conditions générales").onClick.AddListener(() => Application.OpenURL(adresseConditions));
+        Lien(corps.transform, "La politique de confidentialité").onClick.AddListener(() => Application.OpenURL(adresseConfidentialite));
+        var accord = UIFactory.Toggle(corps.transform, "J'ai lu et j'accepte ces deux textes", false);
+        var pied = Pied(carte.transform);
+        var deconnecter = Bouton(pied.transform, "Se déconnecter", false);
+        var continuer = Bouton(pied.transform, "Continuer", true);
+        continuer.interactable = false;
+        accord.onValueChanged.AddListener(on => continuer.interactable = on);
+        void Repondre(bool r) { UnityEngine.Object.Destroy(voile.gameObject); fin.TrySetResult(r); }
+        deconnecter.onClick.AddListener(() => Repondre(false));
+        continuer.onClick.AddListener(() => Repondre(true));
+        return fin.Task;
+    }
+
     // ── 5. Mise à jour obligatoire (étape 15, maquette 3 du 26/10) ─────────────
 
     /// Fenêtre bloquante : « Quitter CIPL » ou « Mettre à jour ». `afficher` montre l'avancement du
@@ -871,7 +905,7 @@ public static class EcransCloud
         var corps = UIFactory.VBox(carte.transform, 10, 18, 18, 14, 6, "Corps");
         var texte = UIFactory.Text(corps.transform, RegleVersion.TexteFenetre(prete, actuelle, derniere), UITheme.Role.Donnee, UITheme.TextePrincipal);
         var pied = Pied(carte.transform);
-        var quitter = Bouton(pied.transform, "Quitter CIPL", false);
+        var quitter = Bouton(pied.transform, "Quitter " + Marque.Nom, false);
         var maj = Bouton(pied.transform, "Mettre à jour", true);
         maj.interactable = !prete;
         quitter.onClick.AddListener(Application.Quit);

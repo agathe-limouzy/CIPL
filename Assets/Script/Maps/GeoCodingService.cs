@@ -224,7 +224,8 @@ public class GeoCodingService : MonoBehaviour
 
         using (UnityWebRequest request = UnityWebRequest.Get(url))
         {
-            request.SetRequestHeader("User-Agent", "CIPLApp/1.0 contact:agathelimouzy@gmail.com");
+            // 03/12 (« Aucune pour l'instant ») : plus d'adresse personnelle ; à compléter quand l'adresse du produit existe.
+            request.SetRequestHeader("User-Agent", "CIPLApp/1.0");
             request.timeout = 10;
             yield return request.SendWebRequest();
 

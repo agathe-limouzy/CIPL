@@ -48,8 +48,8 @@ public class SmtpConfig
     // ce champ, impossible d'envoyer depuis une adresse autre que son login.
     public string username = "";
 
-    public string fromEmail = "";              // ex "contact@cipl.fr"
-    public string fromName = "GROUPE CIPL";
+    public string fromEmail = "";              // ex "contact@exemple.fr"
+    public string fromName = "";               // 03/12 (« Tout vide ») : vide d'usine (avant : le nom de la société familiale) ; EmailService écrit alors l'adresse
 
     // Étape 16a : « google » ou « microsoft » quand l'adresse d'expédition est reliée (l'envoi passe
     // alors par leur API, sans serveur ni mot de passe) ; vide : SMTP.
@@ -80,15 +80,16 @@ public class ReglageData
     public string nomListeGenerale = ListesCharges.NomGeneraleDefaut;
 
     // Logo affiché sur les factures (chemin d'image copiée dans le dossier de
-    // sauvegarde). Vide = logo CIPL par défaut (StreamingAssets/logo_cipl.png),
-    // sauf `sansLogo` : aucun logo (entreprise créée par « Créer mon compte », ou
-    // « Retirer le logo » ; retour du 25/10).
+    // sauvegarde). Vide = aucun logo (décision du 03/12, « Le logo sort de l'application » : celui de la
+    // société familiale n'est plus livré ; avant, il servait de repli, sauf `sansLogo`).
+    // `sansLogo` : encore écrit (inscription, « Retirer le logo »), plus jamais lu ; gardé, car retirer un champ
+    // enregistré change le modèle (Revue17Tests.D2_01).
     public string logoPath;
     public bool sansLogo;
 
     // Lieu d'émission imprimé devant la date (« St Marcel Paulel, le … »), sur tous les
     // documents. Réglage d'entreprise seulement : aucune facture ne le remplace.
-    public string lieuEmission = FacturePdfService.LieuDefaut;
+    public string lieuEmission = "";   // 03/12 (« Tout vide ») : vide d'usine = la date seule (avant : FacturePdfService.LieuDefaut)
 
     // Revue 17 (D6-27, coutures) : l'article cité est le L441-10 (l'ancien L441-6, renuméroté en 2019). Texte d'usine
     // seulement : des Réglages déjà enregistrés gardent leur phrase (à retoucher dans Réglages › Textes fixes).
@@ -135,7 +136,7 @@ public class ReglageData
     // à la facture de dépôt (`FactureInfo.depot*`), pas à l'entreprise — seuls la
     // phrase de retard, le bas de page et les bases des mentions TVA sont des
     // textes d'entreprise.
-    public string basDePage =
-        "SAS au capital de 1 500 000 € - Siret : 717 220 883 00044 - TVA intracommunautaire FR 28 717 220 883 - Code APE 6820B\n" +
-        "Siège Social : \"La Louve\" 6 route d'Agde - 31 590 Saint Marcel Paulel - Tel : 06.07.04.69.28 - Email : contact@cipl.fr";
+    // 03/12 (« Tout vide ») : vide d'usine (avant : le bas de page de la société familiale, SIRET et téléphone compris). Des
+    // Réglages enregistrés gardent le leur ; ceux d'une inscription viennent de RegleInscription.Reglages.
+    public string basDePage = "";
 }

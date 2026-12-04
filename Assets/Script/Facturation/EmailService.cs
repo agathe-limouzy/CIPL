@@ -349,10 +349,10 @@ public static class EmailService
 
     /// Objet et corps du message de test. Volontairement explicites : s'il arrive
     /// dans une vraie boîte, il doit se lire comme un test et pas comme une facture.
-    public const string TestObjet = "CIPL — test d'envoi";
+    public const string TestObjet = Marque.Nom + " — test d'envoi";
 
     public static string TestCorps() =>
-        "Ceci est un message de test envoyé depuis CIPL pour vérifier les réglages SMTP.\n"
+        "Ceci est un message de test envoyé depuis " + Marque.Nom + " pour vérifier les réglages SMTP.\n"
         + "Aucune facture n'y est jointe et aucun locataire ne l'a reçu.\n\n"
         + $"Envoyé le {DateTime.Now:dd/MM/yyyy à HH:mm}.";
 }

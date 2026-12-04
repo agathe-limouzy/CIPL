@@ -120,9 +120,9 @@ public static class FactureElectronique
     /// au lancement (RefusLancement, décision du 10/11).
     public static string RaisonInactive =>
         EnVerification ? "Super PDP : vérification du gérant en cours, voir Réglages → Intégrations"
-        : EtatInconnu ? "Super PDP : état non lu au lancement ; relancez CIPL"
+        : EtatInconnu ? "Super PDP : état non lu au lancement ; relancez " + Marque.Nom
         : Deliee ? "la SCI n'est pas reliée à Super PDP (Réglages → Intégrations → Facture électronique)"
-        : "l'état de Super PDP n'est pas encore lu (démarrage, hors ligne) ; réessayez dans un instant, ou relancez CIPL";
+        : "l'état de Super PDP n'est pas encore lu (démarrage, hors ligne) ; réessayez dans un instant, ou relancez " + Marque.Nom;
 
     /// Revue 17 (D5-05, lot 11, décision du 05/11) : le refus, avant tout envoi, d'une facture qui doit partir par la plateforme
     /// (DoitPartirParPlateforme) alors qu'elle n'y part pas (`parPlateforme` faux : Concerne) : rien n'est émis ni envoyé, avec la raison.
@@ -630,7 +630,7 @@ public static class FactureElectronique
             if (SessionCloud.Entreprise != e || HorsLigne.Actif) return;
             var etat = await Etat();
             if (etat.ok && etat.relie && etat.indisponible)
-                UndoToast.Instance?.ShowInfo("Super PDP ne répond pas : CIPL garde son dernier état connu, les factures partiront dès qu'il répond.");
+                UndoToast.Instance?.ShowInfo("Super PDP ne répond pas : " + Marque.Nom + " garde son dernier état connu, les factures partiront dès qu'il répond.");
             await Task.Delay(35000);   // le rattrapage après la relecture des verrous et la tournée de l'annuaire
             if (SessionCloud.Entreprise != e || HorsLigne.Actif || AbonnementCloud.LectureSeule) return;
             // Revue 16c (D1-06, D5-04) : un échec passager au lancement laissait la plateforme muette toute la session, sans un
@@ -880,8 +880,8 @@ public static class FactureElectronique
         string detail = string.IsNullOrEmpty(r?.erreur) ? "" : "\nDétail technique : " + r.erreur;
         switch (r?.refus)
         {
-            case null: case "": return r == null ? "Pas de réponse du serveur de CIPL." : null;
-            case "cloud": return "La facture électronique demande d'être connecté(e) au cloud de CIPL.";
+            case null: case "": return r == null ? "Pas de réponse du serveur de " + Marque.Nom + "." : null;
+            case "cloud": return "La facture électronique demande d'être connecté(e) au cloud de " + Marque.Nom + ".";
             case "acces": return "Cette entreprise ne vous est pas ouverte.";
             case "origine": return r.erreur;   // BG7 : pas membre de l'entreprise qui a transmis la facture
             case "admin": return "Seul un administrateur peut activer ou couper la facture électronique.";

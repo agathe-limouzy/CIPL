@@ -259,7 +259,7 @@ public class ReglagePanel : MonoBehaviour
     {
         var body = UIFactory.Section(parent, "Entreprise", CoVert, CoVertL);
         UIFactory.Text(body.transform, "Nom de l'entreprise", UITheme.Role.Libelle, UITheme.TexteSecondaire);
-        _entrepriseNom = UIFactory.Input(body.transform, "GROUPE CIPL");
+        _entrepriseNom = UIFactory.Input(body.transform, "SCI Exemple");
 
         // 27/10 : le SIRET saisi à la création, que l'admin peut changer (sur le cloud seulement).
         var bloc = UIFactory.VBox(body.transform, 6, 0, 0, 0, 0, "Siret");
@@ -349,7 +349,7 @@ public class ReglagePanel : MonoBehaviour
         _reserveAdmin.Add(corps.parent.gameObject);
         _feEtat = UIFactory.Text(corps, "", UITheme.Role.Donnee, UITheme.TextePrincipal);
         UIFactory.Text(corps, "Obligatoire pour émettre les loyers soumis à TVA à partir du 1er septembre 2027. Le gérant de la SCI "
-            + "le fait une fois : environ 5 minutes, avec sa pièce d'identité sur son téléphone. Inclus dans l'abonnement CIPL.",
+            + "le fait une fois : environ 5 minutes, avec sa pièce d'identité sur son téléphone. Inclus dans l'abonnement " + Marque.Nom + ".",
             UITheme.Role.Aide, UITheme.TexteSecondaire);
         var boutons = UIFactory.HBox(corps, 8, false, "Boutons");
         _feActiver = UIFactory.Button(boutons.transform, "Activer avec Super PDP", UITheme.Primaire, Color.white, 40, UITheme.Role.Bouton);
@@ -398,7 +398,7 @@ public class ReglagePanel : MonoBehaviour
     {
         _feActiver.interactable = false;
         _feAide.text = "La fenêtre de Super PDP est ouverte dans votre navigateur : le gérant confirme la SCI, vérifie son "
-                     + "identité et autorise CIPL. Revenez ici ensuite.";
+                     + "identité et autorise " + Marque.Nom + ". Revenez ici ensuite.";
         var (etat, refus) = await FactureElectronique.Activer(() => this == null || !gameObject.activeInHierarchy);
         if (this == null) return;
         _feActiver.interactable = true;
@@ -510,7 +510,7 @@ public class ReglagePanel : MonoBehaviour
         string nom = Messagerie.Nom(f);
         bool estRelie = relie != "";
         _relierTexte.text = estRelie ? $"Reliée à {nom} : {R.smtp.fromEmail}"
-            : _inconnu ? "CIPL ne reconnaît pas la messagerie de cette adresse : choisissez celle où vous recevez vos e-mails."
+            : _inconnu ? Marque.Nom + " ne reconnaît pas la messagerie de cette adresse : choisissez celle où vous recevez vos e-mails."
             : $"Cette adresse est chez {(_messagerie != "" ? _messagerie : nom)} : reliez-la avec {nom} (en vert), sans mot de passe à recopier.";
         _relierTexte.color = estRelie ? UITheme.Primaire : UITheme.TextePrincipal;
         _relierBouton.GetComponentInChildren<TMP_Text>().text = estRelie ? "Se déconnecter" : $"Se connecter avec {nom}";
@@ -522,7 +522,7 @@ public class ReglagePanel : MonoBehaviour
         _versSmtp.gameObject.SetActive(!estRelie);
         _relierAide.text = estRelie
             ? "Toute l'entreprise envoie par cette adresse, depuis chaque ordinateur. Pour en changer : « Se déconnecter »."
-            : "La fenêtre s'ouvre dans votre navigateur : vous autorisez CIPL à envoyer des e-mails en votre nom, rien d'autre "
+            : "La fenêtre s'ouvre dans votre navigateur : vous autorisez " + Marque.Nom + " à envoyer des e-mails en votre nom, rien d'autre "
               + "(il ne lit pas votre messagerie). Si ce n'est pas la bonne messagerie, l'e-mail de test le dira.";
     }
 
@@ -579,7 +579,7 @@ public class ReglagePanel : MonoBehaviour
     {
         string nom = Messagerie.Nom(f), tapee = _smtpFromEmail.text.Trim();
         _relierBouton.interactable = _relierAutre.interactable = false;
-        _relierAide.text = $"La fenêtre de {nom} est ouverte dans votre navigateur : connectez-vous, autorisez CIPL, puis revenez ici.";
+        _relierAide.text = $"La fenêtre de {nom} est ouverte dans votre navigateur : connectez-vous, autorisez {Marque.Nom}, puis revenez ici.";
         var (adresse, refus) = await Messagerie.Relier(f, tapee);
         if (this == null) return;
         _relierBouton.interactable = _relierAutre.interactable = true;
@@ -678,7 +678,7 @@ public class ReglagePanel : MonoBehaviour
         var body = UIFactory.Section(parent, "Calendrier des factures", CoVert, CoVertL);
         _calendrierInfo = UIFactory.Text(body.transform, "Réglé par l'administrateur.", UITheme.Role.Aide, UITheme.TexteSecondaire);
         UIFactory.Text(body.transform, "Le loyer est dû le jour choisi sur la fiche de chaque locataire (« Loyer demandé le 1 », "
-            + "par exemple). Autour de cette échéance, CIPL applique trois délais :", UITheme.Role.Aide, UITheme.TexteSecondaire);
+            + "par exemple). Autour de cette échéance, " + Marque.Nom + " applique trois délais :", UITheme.Role.Aide, UITheme.TexteSecondaire);
         _dEnvoiAvant = LabeledInput(body.transform, "La facture de loyer part … jours avant l'échéance", "15");
         var exEnvoi = UIFactory.Text(body.transform, ExempleEnvoi(15), UITheme.Role.Aide, UITheme.TexteSecondaire);
         _dImpayeApres = LabeledInput(body.transform, "Sans règlement, la facture passe « Impayé » … jours après l'échéance", "15");
@@ -758,10 +758,9 @@ public class ReglagePanel : MonoBehaviour
 
     void RefreshLogo()
     {
+        // 03/12 (« Le logo sort de l'application ») : sans logo choisi, aucun logo (avant : celui de la société familiale).
         string logo = DossiersDonnees.VersAbsolu(R.logoPath);
-        bool perso = !string.IsNullOrEmpty(logo) && File.Exists(logo);
-        string path = perso ? logo : Path.Combine(Application.streamingAssetsPath, "logo_cipl.png");
-        var tex = perso || !R.sansLogo ? PhotoService.Charger(path) : null;
+        var tex = !string.IsNullOrEmpty(logo) && File.Exists(logo) ? PhotoService.Charger(logo) : null;
         if (_logoPreview != null)
         {
             _logoPreview.texture = tex;
@@ -771,8 +770,7 @@ public class ReglagePanel : MonoBehaviour
             _logoAspect.aspectRatio = (float)tex.width / tex.height;
         if (_logoInfo != null)
             _logoInfo.text = !string.IsNullOrEmpty(R.logoPath) ? "Logo personnalisé : " + Path.GetFileName(R.logoPath)
-                           : R.sansLogo ? "Aucun logo : cliquez sur « Choisir un logo… »."
-                           : "Logo CIPL par défaut.";
+                           : "Aucun logo : cliquez sur « Choisir un logo… ».";
     }
 
     // ── Section RIB ────────────────────────────────────────────────────────────
@@ -1324,12 +1322,12 @@ public class ReglagePanel : MonoBehaviour
         // Rangement : choix de l'admin, en lecture pour les autres.
         UIFactory.Text(_docsBody, "Rangement des documents", UITheme.Role.Donnee, UITheme.TextePrincipal, true);
         var modes = UIFactory.HBox(_docsBody, 8, false, "Modes");
-        PuceDoc(modes.transform, "Dans CIPL", !drive, admin && drive ? () => Agir(DemarrageCloud.PasserEnCipl) : (Action)null);
+        PuceDoc(modes.transform, "Dans " + Marque.Nom, !drive, admin && drive ? () => Agir(DemarrageCloud.PasserEnCipl) : (Action)null);
         PuceDoc(modes.transform, "Drive partagé", drive, admin && !drive ? () => Agir(DemarrageCloud.PasserEnDrive) : (Action)null);
         UIFactory.LE(UIFactory.Rect("Espace", modes.transform).gameObject, flexW: 1);
         UIFactory.Text(_docsBody, drive
-            ? "Les documents sont dans un dossier OneDrive, Google Drive ou SharePoint que vous partagez déjà. CIPL y écrit, le Drive les recopie chez chacun. Le cloud de CIPL en garde la copie de référence."
-            : "Chaque ordinateur reçoit sa copie des documents depuis le cloud de CIPL.", UITheme.Role.Aide, UITheme.TexteSecondaire);
+            ? "Les documents sont dans un dossier OneDrive, Google Drive ou SharePoint que vous partagez déjà. " + Marque.Nom + " y écrit, le Drive les recopie chez chacun. Le cloud de " + Marque.Nom + " en garde la copie de référence."
+            : "Chaque ordinateur reçoit sa copie des documents depuis le cloud de " + Marque.Nom + ".", UITheme.Role.Aide, UITheme.TexteSecondaire);
         if (drive && admin) BoutonDoc(UIFactory.HBox(_docsBody, 8, false, "Partage").transform, "Changer le dossier partagé…", () => Agir(DemarrageCloud.PasserEnDrive));
         if (!admin) UIFactory.Text(_docsBody, "Seul un administrateur peut changer le rangement.", UITheme.Role.Aide, UITheme.TexteSecondaire);
 
@@ -1337,7 +1335,7 @@ public class ReglagePanel : MonoBehaviour
         UIFactory.Text(_docsBody, "Sur cet ordinateur", UITheme.Role.Donnee, UITheme.TextePrincipal, true);
         string type = DemarrageCloud.TypeDossier(e.id);
         bool horsDrive = drive && type == DossierEntreprise.HorsDrive;
-        string etat = !drive ? (DossierEntreprise.Meme(SaveLocationService.GetSaveRoot(), DemarrageCloud.DossierLocal(e)) ? "Dossier de CIPL" : "Choisi à la main")
+        string etat = !drive ? (DossierEntreprise.Meme(SaveLocationService.GetSaveRoot(), DemarrageCloud.DossierLocal(e)) ? "Dossier de " + Marque.Nom : "Choisi à la main")
                     : type == DossierEntreprise.DriveAuto ? "Trouvé automatiquement"
                     : type == DossierEntreprise.DriveMain ? "Choisi à la main"
                     : "Hors du Drive : ce PC reçoit lui-même les documents";
@@ -1347,7 +1345,7 @@ public class ReglagePanel : MonoBehaviour
             horsDrive ? new Color32(0x63, 0x38, 0x06, 0xFF) : new Color32(0x27, 0x50, 0x0A, 0xFF));
         UIFactory.LE(UIFactory.Rect("Espace", ligneEtat.transform).gameObject, flexW: 1);
         UIFactory.Text(_docsBody, SaveLocationService.GetSaveRoot(), UITheme.Role.Aide, UITheme.TexteSecondaire);
-        if (drive) UIFactory.Text(_docsBody, "Chaque ordinateur range le Drive à sa façon : CIPL retrouve ce dossier tout seul.",
+        if (drive) UIFactory.Text(_docsBody, "Chaque ordinateur range le Drive à sa façon : " + Marque.Nom + " retrouve ce dossier tout seul.",
                                   UITheme.Role.Aide, UITheme.TexteSecondaire);
         var boutons = UIFactory.HBox(_docsBody, 8, false, "Boutons");
         if (drive)

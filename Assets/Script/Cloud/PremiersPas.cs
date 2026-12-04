@@ -328,7 +328,7 @@ public static class PremiersPas
         var bravo = new Bulles.Etape
         {
             titre = Reussite(l),
-            texte = p == null ? "Vos premiers pas sont terminés : CIPL est prêt."
+            texte = p == null ? "Vos premiers pas sont terminés : " + Marque.Nom + " est prêt."
                               : $"{faites} étape{(faites > 1 ? "s" : "")} sur {lignes.Count}. Prochaine étape : {suite}.",
             suivant = p == null ? "Terminer" : "Continuer ›",
         };
@@ -426,12 +426,12 @@ public static class PremiersPas
                 // Retour du 25/10 : ces champs ne se passent plus vides (« Suivant » menait à « Enregistrer »,
                 // qui attendait sans fin) ; « Suivant » apparaît dès qu'ils sont remplis (Saisir).
                 // Étape 16a : l'adresse d'abord ; Gmail, Outlook, Hotmail… se relient, les autres en SMTP.
-                Saisir("L'adresse d'expédition", "L'adresse qui envoie vos factures : vos locataires la voient et peuvent y répondre. Gmail, Outlook ou Hotmail : CIPL proposera de la relier, sans mot de passe.",
+                Saisir("L'adresse d'expédition", "L'adresse qui envoie vos factures : vos locataires la voient et peuvent y répondre. Gmail, Outlook ou Hotmail : " + Marque.Nom + " proposera de la relier, sans mot de passe.",
                   () => Saisie("Adresse d'expédition")),
-                E("Relier votre adresse", "Cliquez sur le bouton vert « Se connecter avec … » : la fenêtre de Google ou de Microsoft s'ouvre dans votre navigateur. Connectez-vous, autorisez CIPL, puis revenez ici.",
+                E("Relier votre adresse", "Cliquez sur le bouton vert « Se connecter avec … » : la fenêtre de Google ou de Microsoft s'ouvre dans votre navigateur. Connectez-vous, autorisez " + Marque.Nom + ", puis revenez ici.",
                   () => ReglagePanel.Instance?.ZoneRelier, () => Messagerie.Relie(ReglageService.Current?.smtp),
                   "La suite s'affiche dès que l'adresse est reliée.", sauter: () => ReglagePanel.Instance?.ZoneRelier == null),
-                Saisir("Votre serveur d'envoi", "Rempli d'après votre adresse quand CIPL connaît votre messagerie ; sinon, celui de votre messagerie, avec le port 587.",
+                Saisir("Votre serveur d'envoi", "Rempli d'après votre adresse quand " + Marque.Nom + " connaît votre messagerie ; sinon, celui de votre messagerie, avec le port 587.",
                   () => Saisie("Serveur SMTP"), sauter: sansSmtp),
                 Saisir("Le mot de passe", "La plupart des messageries demandent un mot de passe d'application, créé dans la sécurité de votre compte, et non votre mot de passe habituel.",
                   () => Saisie("Mot de passe (d'application)"), sauter: sansSmtp,
@@ -461,7 +461,7 @@ public static class PremiersPas
             {
                 E("Mensuel ou annuel", "Choisissez la formule : l'annuel offre des mois gratuits.",
                   () => Bulles.Champ("Choisir l'abonnement", Reglages)),
-                E("Les licences", "Une licence par personne qui utilise CIPL, pour chaque entreprise. Ajustez avec « - » et « + » : le total se met à jour en dessous.",
+                E("Les licences", "Une licence par personne qui utilise " + Marque.Nom + ", pour chaque entreprise. Ajustez avec « - » et « + » : le total se met à jour en dessous.",
                   () => Bulles.Texte("Entreprises du groupe", Reglages)?.parent as RectTransform),
                 E("Le paiement", "Cliquez sur « Continuer vers le paiement » : la page sécurisée de Stripe s'ouvre dans votre navigateur (carte ou prélèvement SEPA). La date du premier prélèvement est indiquée juste au-dessus.",
                   () => Bulles.Bouton("Continuer vers le paiement", Reglages), () => AbonnementCloud.Courant?.abonne == true,
@@ -484,7 +484,7 @@ public static class PremiersPas
             // sans lesquelles la facturation reste bloquée.
             case Ligne.Locataire: return new List<Bulles.Etape>
             {
-                E("Ajouter le locataire", "Dans « Locataires », cliquez sur « + Ajouter » : la fiche du locataire s'ouvre, prête à remplir. Il occupe un lot du bâtiment : s'il n'y en a pas encore de libre, CIPL vous fait d'abord créer le sien.",
+                E("Ajouter le locataire", "Dans « Locataires », cliquez sur « + Ajouter » : la fiche du locataire s'ouvre, prête à remplir. Il occupe un lot du bâtiment : s'il n'y en a pas encore de libre, " + Marque.Nom + " vous fait d'abord créer le sien.",
                   () => Rt(Fiche()?.summaryView?.btnAjouterLocataire), () => LocatairesAffiches() > a.locataires,
                   "La suite s'affiche quand la fiche est ouverte."),
                 Saisir("Son nom", "Le nom du locataire, société ou personne. Pour une société, son SIRET juste en dessous, puis « Pappers », remplissent le nom et l'adresse.",

@@ -99,12 +99,10 @@ public class FactureVariablesTests
         Assert.That(FactureVarResolver.Societe("SCI (JBC)", new EntrepriseCloud { nom = "x", type = "particulier" }),
                     Is.EqualTo(("SCI (JBC)", "", "")), "sans SIRET : vide, jamais celui de GROUPE CIPL");
         Assert.That(FactureVarResolver.Societe("SCI (JBC)", null), Is.EqualTo(("SCI (JBC)", "", "")), "mode local, pas de SIRET connu");
-        Assert.That(FactureVarResolver.Societe(null, null),
-                    Is.EqualTo((FactureVarResolver.SocieteNom, FactureVarResolver.SocieteSiret, FactureVarResolver.SocieteTva)),
-                    "rien de réglé : les constantes d'avant");
-        Assert.That(FactureVarResolver.Societe("GROUPE CIPL", new EntrepriseCloud { siret = "71722088300044" }),
-                    Is.EqualTo((FactureVarResolver.SocieteNom, FactureVarResolver.SocieteSiret, FactureVarResolver.SocieteTva)),
-                    "calculés, le SIRET et la TVA de GROUPE CIPL s'écrivent comme les constantes");
+        // 03/12 (« Tout vide ») : rien de réglé → rien, plus le nom, le SIRET et la TVA de la société familiale.
+        Assert.That(FactureVarResolver.Societe(null, null), Is.EqualTo(("", "", "")), "rien de réglé : tout vide");
+        Assert.That(FactureVarResolver.Societe(" ", new EntrepriseCloud { siret = "55203253400054" }), Is.EqualTo(("", "", "")),
+                    "sans nom, jamais un SIRET seul");
     }
 
     [Test]

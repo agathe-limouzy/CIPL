@@ -38,7 +38,7 @@ public class CloudInstallationTests
         var f = RegleVersion.Analyser(RegleVersion.Ecrire(new RegleVersion.Fichier
             { version = "1.0.1", minimale = "1.0.0", windows = MiseAJour.Publiee + MiseAJour.Installeur, mac = "" }));
         Assert.That(f.version + " " + f.minimale, Is.EqualTo("1.0.1 1.0.0"));
-        Assert.That(f.windows, Does.EndWith("/releases/latest/download/CIPL-installation.exe"));
+        Assert.That(f.windows, Does.EndWith("/releases/latest/download/" + MiseAJour.Installeur));
         Assert.That(RegleVersion.Analyser("pas du json"), Is.Null);
         Assert.That(RegleVersion.Analyser(""), Is.Null);
     }
@@ -61,7 +61,7 @@ public class CloudInstallationTests
     {
         Assert.That(RegleVersion.TexteFenetre(true, "1.0.0", "1.0.7"), Is.EqualTo(RegleVersion.TextePret));
         Assert.That(RegleVersion.TexteFenetre(false, "1.0.0", "1.0.7"), Is.EqualTo(RegleVersion.TexteObligatoire("1.0.0", "1.0.7")));
-        StringAssert.Contains("elle s'installe dès que CIPL se ferme", RegleVersion.TextePret);
+        StringAssert.Contains("elle s'installe dès que " + Marque.Nom + " se ferme", RegleVersion.TextePret);
 
         string ecran = File.ReadAllText(Path.Combine(UnityEngine.Application.dataPath, "Script", "Cloud", "EcransCloud.cs"));
         ecran = ecran.Substring(ecran.IndexOf("MiseAJourObligatoire(Canvas canvas", StringComparison.Ordinal));

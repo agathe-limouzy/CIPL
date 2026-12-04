@@ -31,7 +31,7 @@ public class Revue17Tests
         StringAssert.Contains("\"p_modele\":" + DonneesCloud.Modele, EcritureCloud.CorpsEnregistrer("e1", op, "s1"));
         StringAssert.Contains("\"p_modele\":" + DonneesCloud.Modele, ReglagesCloud.Corps("e1", 2, "{}", "s1"));
         StringAssert.Contains("p_modele", Src("Cloud/TransfertCloud.cs"), "le transfert aussi");
-        StringAssert.Contains("mettez CIPL à jour", EcritureCloud.MotifRefus(new EcritureCloud.Resultat { refus = "application" }, "Rivoli"));
+        StringAssert.Contains("mettez " + Marque.Nom + " à jour", EcritureCloud.MotifRefus(new EcritureCloud.Resultat { refus = "application" }, "Rivoli"));
     }
 
     [Test]
@@ -443,7 +443,7 @@ public class Revue17Tests
     {
         // Décision du 29/11 : avant, un avertissement au journal seulement ; la fiche société n'apparaissait pas, sans un mot.
         Assert.That(PappersSync.BodaccInjoignable("Sephora"), Is.EqualTo(
-            "Le BODACC (annonces officielles) ne répond pas : la fiche société de « Sephora » n'a pas pu être lue. CIPL réessaiera tout seul demain, à l'ouverture."));
+            "Le BODACC (annonces officielles) ne répond pas : la fiche société de « Sephora » n'a pas pu être lue. " + Marque.Nom + " réessaiera tout seul demain, à l'ouverture."));
         string cs = Src("Pappers/PappersSync.cs");
         int un = cs.IndexOf("public static IEnumerator Un(BatimentPrefab bp, Locataire loc)", System.StringComparison.Ordinal);
         int dit = cs.IndexOf("UndoToast.Instance?.ShowInfo(BodaccInjoignable(loc.Name));", un, System.StringComparison.Ordinal);
@@ -561,6 +561,87 @@ public class Revue17Tests
         StringAssert.Contains("bool initial = FacturationAlertes.DepotADemander(l) && string.IsNullOrEmpty(l.dateSortieISO);", champs);   // après le départ : décompte de sortie
         StringAssert.Contains("FactureDepotPanel.OpenDepot(_fiche, initial ? l.facturesEtat.Find(x => x != null && x.key == FacturationSuivi.CleDepotInitial) : null);", champs);
         StringAssert.Contains("|| a.type == FacturationAlertes.AlerteType.DepotInitial", champs);
+    }
+
+    [Test]
+    public void Conditions_generales_une_fenetre_a_l_ouverture_muette_tant_que_rien_n_est_publie()
+    {
+        // Décision du 03/12/2026 : « Une fenêtre à l'ouverture ». Tant que la version ou l'une des deux adresses est vide (les textes
+        // ne sont pas en ligne), rien n'est demandé et aucun lien n'est montré.
+        Assert.That(Marque.ConditionsPubliees, Is.EqualTo(Marque.VersionConditions != "" && Marque.AdresseConditions != ""
+                                                          && Marque.AdresseConfidentialite != ""));
+        Assert.That(DemarrageCloud.ConditionsADemander(false, false), Is.False, "pas publiées : jamais demandé");
+        Assert.That(DemarrageCloud.ConditionsADemander(true, null), Is.False, "serveur muet (hors ligne, SQL pas passé) : personne n'est bloqué");
+        Assert.That(DemarrageCloud.ConditionsADemander(true, true), Is.False, "déjà acceptées pour cette version");
+        Assert.That(DemarrageCloud.ConditionsADemander(true, false), Is.True, "publiées et pas encore acceptées : la fenêtre");
+        // Avant le choix de l'entreprise ; « Se déconnecter » ramène à l'écran de connexion.
+        string demarrage = Src("Cloud/DemarrageCloud.cs");
+        int porte = demarrage.IndexOf("if (!await ConditionsAcceptees()) { SeDeconnecter(); return; }");
+        Assert.That(porte, Is.GreaterThan(0));
+        Assert.That(porte, Is.LessThan(demarrage.IndexOf("await OuvrirUneEntreprise(forcerChoix: false);")));
+        // « Continuer » reste grisé tant que la case n'est pas cochée ; les liens ne se montrent que publiés.
+        string ecrans = Src("Cloud/EcransCloud.cs");
+        StringAssert.Contains("continuer.interactable = false;", ecrans);
+        StringAssert.Contains("accord.onValueChanged.AddListener(on => continuer.interactable = on);", ecrans);
+        StringAssert.Contains("if (!Marque.ConditionsPubliees) return;", ecrans);
+        // Le serveur : comptes connectés seulement, table fermée, première date gardée.
+        string sql = System.IO.File.ReadAllText(System.IO.Path.Combine("Serveur", "etape17e_supabase.sql"));
+        StringAssert.Contains("revoke all on public.acceptations from anon, authenticated;", sql);
+        StringAssert.Contains("'conditions_acceptees(text)', 'accepter_conditions(text)'", sql);
+        StringAssert.Contains("on conflict (user_id, version) do nothing", sql);
+    }
+
+    [Test]
+    public void Nom_commercial_aucun_texte_visible_n_ecrit_CIPL_en_dur()
+    {
+        // Décisions du 03/12/2026 : le produit s'appelle « Cilapp », écrit en UN seul endroit (Marque.Nom). Tout « CIPL » encore écrit
+        // dans une chaîne du code est technique (identité interne, repère, clés, exécutable).
+        Assert.That(Marque.Nom, Is.EqualTo("Cilapp"));
+        Assert.That(Marque.DossierDocuments, Is.EqualTo("Cilapp"), "le dossier des documents ne suit pas Nom : il ne changera plus");
+        StringAssert.EndsWith(System.IO.Path.Combine("Documents", "Cilapp", "SCI Rivoli"),
+                              DemarrageCloud.DossierLocal(new EntrepriseCloud { id = "essai-marque", nom = "SCI Rivoli" }));
+        Assert.That(MiseAJour.Installeur, Is.EqualTo("Cilapp-installation.exe"), "le fichier que le client télécharge");
+        Assert.That(MiseAJour.Exe, Is.EqualTo("CIPL.exe"), "l'exécutable installé garde l'identité interne");
+        Assert.That(ImportLocal.NomRepere, Is.EqualTo("CIPL_entreprise.json"), "le repère d'un dossier d'entreprise ne change jamais");
+        StringAssert.Contains("OutputBaseFilename=Cilapp-installation", System.IO.File.ReadAllText(
+            System.IO.Path.Combine(UnityEngine.Application.dataPath, "..", "Installeur", "CIPL.iss")), "même nom que MiseAJour.Installeur");
+
+        var permis = new[] { "CIPL_", "CIPL-installation", "CIPL.exe", "CIPLApp/", "croix de CIPL", "menu CIPL ›" };
+        var chaine = new System.Text.RegularExpressions.Regex("\"(?:[^\"\\\\]|\\\\.)*\"");
+        var fautes = new List<string>();
+        foreach (var f in System.IO.Directory.GetFiles(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Script"), "*.cs",
+                                                       System.IO.SearchOption.AllDirectories))
+        {
+            if (System.IO.Path.GetFileName(f) == "Marque.cs") continue;
+            var lignes = System.IO.File.ReadAllLines(f);
+            for (int i = 0; i < lignes.Length; i++)
+            {
+                if (!lignes[i].Contains("CIPL") || lignes[i].TrimStart().StartsWith("//")) continue;
+                foreach (System.Text.RegularExpressions.Match m in chaine.Matches(lignes[i]))
+                {
+                    string s = m.Value;
+                    if (s == "\"CIPL\"") continue;   // un identifiant technique : dossier temporaire, DPAPI, trousseau
+                    foreach (var p in permis) s = s.Replace(p, "");
+                    if (s.Contains("CIPL")) fautes.Add($"{System.IO.Path.GetFileName(f)}:{i + 1} {m.Value}");
+                }
+            }
+        }
+        Assert.That(fautes, Is.Empty, "un texte visible écrit « CIPL » en dur : utiliser Marque.Nom");
+
+        // 03/12, suite (« Le logo sort de l'application », « Tout vide », « Aucune pour l'instant ») : plus aucune valeur de la société
+        // familiale en repli (nom, SIRET, TVA, bas de page, lieu, logo, adresse personnelle).
+        var neufs = new ReglageData();
+        Assert.That((neufs.smtp.fromName, neufs.basDePage, neufs.lieuEmission), Is.EqualTo(("", "", "")), "des Réglages neufs sont vides");
+        Assert.That(FactureVarResolver.Societe(null, null), Is.EqualTo(("", "", "")), "sans nom : tout vide");
+        Assert.That(System.IO.File.Exists(System.IO.Path.Combine(UnityEngine.Application.streamingAssetsPath, "logo_cipl.png")), Is.False,
+                    "le logo de la société familiale n'est plus livré avec l'application");
+        foreach (var f in System.IO.Directory.GetFiles(System.IO.Path.Combine(UnityEngine.Application.dataPath, "Script"), "*.cs",
+                                                       System.IO.SearchOption.AllDirectories))
+        {
+            string source = System.IO.File.ReadAllText(f);
+            foreach (var interdit in new[] { "717 220 883", "717220883", "logo_cipl", "contact:" })
+                StringAssert.DoesNotContain(interdit, source, System.IO.Path.GetFileName(f));
+        }
     }
 
     [Test]

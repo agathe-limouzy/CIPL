@@ -178,7 +178,7 @@ public static class TransfertCloud
             case "expire": return "l'abonnement du groupe ne permet plus d'écrire.";
             case "verrou": return $"« {r.cible} » : en cours de modification par {RegleVerrou.Prenom(r.nom)}. Réessayez quand la fiche est libre.";
             case "version": return $"« {r.cible} » a été modifié entre-temps : rouvrez la fiche et recommencez.";
-            case "application": return "une version plus récente de CIPL a enregistré ces fiches : mettez CIPL à jour avant de les transférer.";   // Revue 17 (D2-01)
+            case "application": return "une version plus récente de " + Marque.Nom + " a enregistré ces fiches : mettez " + Marque.Nom + " à jour avant de les transférer.";   // Revue 17 (D2-01)
             case "meme": return "c'est la même entreprise.";
             default: return "réponse inattendue du serveur" + (string.IsNullOrEmpty(r?.refus) ? "" : $" ({r.refus})") + ".";
         }

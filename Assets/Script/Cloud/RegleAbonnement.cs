@@ -42,13 +42,13 @@ public static class RegleAbonnement
       : impaye ? "Impayé" : "Expiré";
 
     public static string Explication(Etat e, DateTime finEssai, DateTime? echeance = null, bool resilie = false, bool impaye = false) =>
-        e == Etat.Essai ? $"Jusqu'au {finEssai:dd/MM/yyyy}. Ensuite, CIPL passe en lecture seule pour tout le groupe tant qu'aucune offre n'est choisie."
-      : e == Etat.Actif && echeance.HasValue ? (resilie ? $"Résilié : CIPL passe en lecture seule le {echeance.Value:dd/MM/yyyy}."
+        e == Etat.Essai ? $"Jusqu'au {finEssai:dd/MM/yyyy}. Ensuite, {Marque.Nom} passe en lecture seule pour tout le groupe tant qu'aucune offre n'est choisie."
+      : e == Etat.Actif && echeance.HasValue ? (resilie ? $"Résilié : {Marque.Nom} passe en lecture seule le {echeance.Value:dd/MM/yyyy}."
                                                         : $"Prochaine échéance le {echeance.Value:dd/MM/yyyy}.")
       : e == Etat.Actif ? "Votre abonnement est en cours."
-      : e == Etat.PaiementRefuse ? "Le dernier paiement a été refusé. CIPL reste modifiable pendant les nouvelles tentatives : mettez à jour votre moyen de paiement dans « Paiement et factures »."
-      : impaye ? "La dernière facture n'a pas été réglée : CIPL est en lecture seule pour tout le groupe. Réglez-la dans « Paiement et factures »."
-      : "CIPL est en lecture seule pour tout le groupe tant qu'aucune offre n'est choisie.";
+      : e == Etat.PaiementRefuse ? "Le dernier paiement a été refusé. " + Marque.Nom + " reste modifiable pendant les nouvelles tentatives : mettez à jour votre moyen de paiement dans « Paiement et factures »."
+      : impaye ? "La dernière facture n'a pas été réglée : " + Marque.Nom + " est en lecture seule pour tout le groupe. Réglez-la dans « Paiement et factures »."
+      : Marque.Nom + " est en lecture seule pour tout le groupe tant qu'aucune offre n'est choisie.";
 
     // ── Étape 9c2 : paiement avec Stripe (décisions du 22/10) ──────────────────
 
@@ -118,13 +118,13 @@ public static class RegleAbonnement
     /// Confirmation de « Résilier l'abonnement » (retour du 22/10) : effectif à l'échéance.
     public static string TexteResiliation(DateTime? echeance) =>
         (echeance.HasValue ? $"Votre abonnement reste actif jusqu'au {echeance.Value:dd/MM/yyyy}." : "Votre abonnement reste actif jusqu'à la fin de la période en cours.") +
-        " Ensuite, CIPL passe en lecture seule pour tout le groupe. Vous pourrez le reprendre d'ici là.";
+        " Ensuite, " + Marque.Nom + " passe en lecture seule pour tout le groupe. Vous pourrez le reprendre d'ici là.";
 
     /// Confirmation de « Reprendre l'abonnement » (retour du 22/10 : rien ne se reprend sans elle).
     public static string TexteReprise(DateTime? echeance) =>
         (echeance.HasValue ? $"Votre abonnement continue après le {echeance.Value:dd/MM/yyyy} : le prochain prélèvement aura lieu à cette date"
                            : "Votre abonnement continue : le prochain prélèvement aura lieu à la fin de la période en cours")
-        + ", et CIPL reste modifiable.";
+        + ", et " + Marque.Nom + " reste modifiable.";
 
     /// Abonnement résilié (décision du 22/10) : un bandeau pour tous dès la résiliation, qui devient
     /// un avertissement les 7 derniers jours avant la lecture seule.
@@ -136,7 +136,7 @@ public static class RegleAbonnement
     public static string TexteResilie(DateTime echeance, DateTime aujourdhui, bool admin, string nomAdmin) =>
         (AlerteResilie(echeance, aujourdhui)
             ? $"Abonnement résilié : {Restant((echeance.Date - aujourdhui.Date).Days)} avant la lecture seule (le {echeance:dd/MM/yyyy})."
-            : $"Abonnement résilié : CIPL passera en lecture seule le {echeance:dd/MM/yyyy}.")
+            : $"Abonnement résilié : {Marque.Nom} passera en lecture seule le {echeance:dd/MM/yyyy}.")
         + (admin ? "" : $" Voyez avec {Admin(nomAdmin)}.");
 
     /// Bandeau orange de paiement refusé : à l'admin seulement (décision du 11/10).
@@ -150,7 +150,7 @@ public static class RegleAbonnement
     /// Décision du 24/11 (BR3) : `impaye` = abonnement connu chez Stripe, relances épuisées (statut « expire », stripe_abonnement gardé) :
     /// pastille, phrase, bandeau et refus disent « impayé » et renvoient à « Paiement et factures » ; il n'y a aucune offre à choisir.
     public static string TexteExpire(bool admin, string nomAdmin, bool impaye = false) =>
-        "Abonnement " + (impaye ? "impayé" : "expiré") + " : CIPL est en lecture seule." + (admin ? "" : $" Voyez avec {Admin(nomAdmin)}.");
+        "Abonnement " + (impaye ? "impayé" : "expiré") + " : " + Marque.Nom + " est en lecture seule." + (admin ? "" : $" Voyez avec {Admin(nomAdmin)}.");
 
     /// Refus d'une écriture, au centre (comme hors ligne).
     public static string Refus(bool admin, string nomAdmin, bool impaye = false) =>

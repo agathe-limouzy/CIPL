@@ -140,9 +140,9 @@ public static class RegleInscription
         switch (r?.refus)
         {
             case "deja_membre":   // nom vide : vérifié avant le code, sans dire le groupe
-                return $"Cette adresse e-mail a déjà un compte CIPL{(string.IsNullOrEmpty(r.nom) ? "" : $" (« {r.nom} »)")} : connectez-vous avec. " +
+                return $"Cette adresse e-mail a déjà un compte {Marque.Nom}{(string.IsNullOrEmpty(r.nom) ? "" : $" (« {r.nom} »)")} : connectez-vous avec. " +
                        "Pour créer votre propre groupe, utilisez une autre adresse (par exemple celle de votre patrimoine personnel).";
-            case "deja_sur_cipl": return "Cette société est déjà sur CIPL : demandez une invitation à son administrateur.";
+            case "deja_sur_cipl": return "Cette société est déjà sur " + Marque.Nom + " : demandez une invitation à son administrateur.";
             case "siret": return "Le SIRET compte 14 chiffres.";
             case "nom": return "Saisissez le nom de l'entreprise.";
             case null: return "Réponse du serveur illisible.";

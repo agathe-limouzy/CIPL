@@ -61,7 +61,7 @@ public class CloudPremiersPasTests
     public void La_visite_a_cinq_bulles_et_finit_par_c_est_parti()
     {
         Assert.That(VisiteGuidee.Etapes.Select(x => x.titre),
-                    Is.EqualTo(new[] { "Bienvenue dans CIPL", "Vos bâtiments", "Créances", "Réglages et compte", "C'est parti" }));
+                    Is.EqualTo(new[] { "Bienvenue dans " + Marque.Nom, "Vos bâtiments", "Créances", "Réglages et compte", "C'est parti" }));
         Assert.That(VisiteGuidee.Etapes.All(x => x.texte.Length > 0), Is.True);
     }
 

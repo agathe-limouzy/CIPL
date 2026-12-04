@@ -330,7 +330,7 @@ public class FactureLoyerPanel : MonoBehaviour
         _echeance.onValueChanged.AddListener(_ => { RefreshSommeDefault(); RefreshBoutonSauver(); RefreshEntetePreview(); RefreshModeEnvoi(); });
         _sommePhrase = Labeled(p, "Phrase de règlement (bas de facture, ex. « Valeur en votre aimable règlement »)");
         SlashAutocomplete.Attach(_sommePhrase);
-        UIFactory.Text(p.transform, "RIB CIPL", UITheme.Role.Libelle, UITheme.TexteSecondaire);
+        UIFactory.Text(p.transform, "RIB de l'entreprise", UITheme.Role.Libelle, UITheme.TexteSecondaire);
         _ribDD = BuildRibDropdown(p.transform);
 
         _retard = UIFactory.Toggle(p.transform, "Ajouter la phrase de retard / pénalités de paiement", true);

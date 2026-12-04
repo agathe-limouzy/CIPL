@@ -583,7 +583,7 @@ public class LocataireSuiviInline : MonoBehaviour
         if (statut == "AttenteEnvoi")
         {
             var envoi = FacturationSuivi.DateEnvoi(rec.type, rec.echeanceISO, _loc);
-            string quand = envoi.HasValue && envoi.Value > DateTime.Today ? $"le {envoi.Value:dd/MM/yyyy}" : "au prochain lancement de CIPL";
+            string quand = envoi.HasValue && envoi.Value > DateTime.Today ? $"le {envoi.Value:dd/MM/yyyy}" : "au prochain lancement de " + Marque.Nom;
             UndoToast.Instance?.ShowInfo(rec.plateformeEtat == "refusee"
                 ? $"{facture} repart en attente d'envoi, mais la plateforme l'a refusée : refaites-la avant l'envoi."
                 : $"{facture} repart en attente d'envoi : elle vous sera proposée à l'envoi {quand}.");

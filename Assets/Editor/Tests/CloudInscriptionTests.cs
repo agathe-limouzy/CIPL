@@ -89,7 +89,7 @@ public class CloudInscriptionTests
         Assert.That(r.sansLogo, Is.True, "pas le logo de CIPL (retour du 25/10)");
         Assert.That(r.smtp.host, Is.Empty, "pas le serveur d'envoi de CIPL");
         Assert.That(new AnnuaireSiege { commune = "92048" }.Ville, Is.EqualTo(""), "jamais le code INSEE comme nom de ville");
-        Assert.That(new ReglageData().sansLogo, Is.False, "les Réglages déjà enregistrés gardent le logo CIPL");
+        Assert.That(new ReglageData().basDePage, Is.Empty, "03/12 : des Réglages neufs n'impriment plus le bas de page de la société familiale");
         Assert.That(r.loyersSoumisTva, Is.True, "Revue 17 (D3-17) : une société part soumise, tant que la question n'est pas posée à l'inscription");
         Assert.That(new ReglageData().loyersSoumisTva, Is.True, "les entreprises existantes ne changent pas (02/11)");
 
@@ -103,7 +103,7 @@ public class CloudInscriptionTests
         Assert.That(RegleInscription.Motif(new RegleInscription.Resultat { refus = "deja_membre", nom = "Démo CIPL" }),
                     Does.Contain("« Démo CIPL »").And.Contain("autre adresse"));
         Assert.That(RegleInscription.Motif(new RegleInscription.Resultat { refus = "deja_membre" }),
-                    Does.StartWith("Cette adresse e-mail a déjà un compte CIPL : "), "avant le code : sans nommer le groupe");
+                    Does.StartWith("Cette adresse e-mail a déjà un compte " + Marque.Nom + " : "), "avant le code : sans nommer le groupe");
         Assert.That(RegleInscription.Motif(new RegleInscription.Resultat { refus = "deja_sur_cipl" }), Does.Contain("demandez une invitation"));
         Assert.That(RegleInscription.Motif(null), Does.Contain("illisible"));
     }

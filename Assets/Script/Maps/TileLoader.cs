@@ -98,13 +98,13 @@ public class TileLoader : MonoBehaviour
     {
         string e = erreur ?? "";
         string clair =
-              code == 0 ? "Serveur de CIPL injoignable : vérifiez la connexion internet."
+              code == 0 ? "Serveur de " + Marque.Nom + " injoignable : vérifiez la connexion internet."
             : refus == "config" ? "Les cartes ne sont pas encore réglées sur le serveur (Supabase › Edge Functions › Secrets : GOOGLE_MAPS_KEY)."
             : refus == "acces" ? "Cette entreprise ne vous est pas ouverte."
             : refus == "quota" ? "Limite de cartes du jour atteinte pour cette entreprise : réessayez demain."   // Revue 17 (D1-10) : plafond par entreprise
             : refus == "google" && (codeGoogle == 429 || e.IndexOf("quota", StringComparison.OrdinalIgnoreCase) >= 0)
                 ? "Limite de cartes du jour atteinte : réessayez demain."
-            : refus == "google" && codeGoogle == 403 ? "Google refuse la carte : la clé de CIPL est refusée, ou l'API Maps Static n'est pas activée."
+            : refus == "google" && codeGoogle == 403 ? "Google refuse la carte : la clé de " + Marque.Nom + " est refusée, ou l'API Maps Static n'est pas activée."
             : refus == "google" && codeGoogle >= 500 ? "Google Maps est indisponible pour le moment : réessayez plus tard."
             : code == 404 ? "La fonction « cartes » n'est pas déployée sur le serveur."
             : "Le serveur n'a pas pu fournir la carte.";

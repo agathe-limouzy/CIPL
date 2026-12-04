@@ -12,7 +12,7 @@ public static class VisiteGuidee
     /// aussi quand il n'y a plus rien à faire.
     public static readonly (string titre, string texte)[] Etapes =
     {
-        ("Bienvenue dans CIPL", "CIPL gère vos bâtiments, vos locataires et leurs factures, à plusieurs et en direct. Voici l'accueil en quelques bulles."),
+        ("Bienvenue dans " + Marque.Nom, Marque.Nom + " gère vos bâtiments, vos locataires et leurs factures, à plusieurs et en direct. Voici l'accueil en quelques bulles."),
         ("Vos bâtiments", "Chaque immeuble ou local a son onglet, créé avec ce « + ». Dans sa fiche, vous ajoutez ses locataires, leur bail et leur loyer."),
         ("Créances", "Ce que vos locataires vous doivent. Une facture émise apparaît ici jusqu'à son paiement ; passée l'échéance, elle passe en rouge dans « Impayé ». « À traiter », à côté, rappelle les loyers à facturer, les révisions et les fins de bail."),
         ("Réglages et compte", "« Réglage » : votre logo, vos RIB, l'envoi des factures, vos collègues et l'abonnement. « Compte » : changer d'entreprise ou de mot de passe, revoir cette visite, vous déconnecter."),

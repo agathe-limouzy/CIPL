@@ -25,20 +25,16 @@ public static class FactureVarResolver
     // soit la langue de Windows (la culture courante donnait « 1,234.56 » dans les textes et les e-mails).
     static string N2(float v) => v.ToString("N2", FacturePdfService.FrCulture);
 
-    // Société émettrice quand aucune entreprise n'a de nom (Groupe CIPL, comme avant le multi-entreprise).
-    public const string SocieteNom = "GROUPE CIPL";
-    public const string SocieteSiret = "717 220 883 00044";
-    public const string SocieteTva = "FR 28 717 220 883";
-
     /// L'entreprise ouverte (30/10 : une SCI par entreprise) : nom de Réglages › Entreprise, sinon celui du
-    /// cloud ; SIRET et TVA (calculée d'après le SIREN) du cloud. Sans aucun nom, les constantes. Un SIRET
-    /// inconnu reste vide : jamais celui de GROUPE CIPL sous le nom d'une autre société.
+    /// cloud ; SIRET et TVA (calculée d'après le SIREN) du cloud. Un SIRET inconnu reste vide. Sans aucun nom
+    /// (possible seulement sans compte ouvert) : tout vide (décision du 03/12, « Tout vide » ; avant, le nom, le
+    /// SIRET et la TVA de la société familiale, qu'un client ne doit jamais voir).
     public static (string nom, string siret, string tva) Societe(string nomReglages, EntrepriseCloud ent)
     {
         string nom = !string.IsNullOrWhiteSpace(nomReglages) ? nomReglages.Trim() : ent?.nom?.Trim();
-        if (string.IsNullOrEmpty(nom)) return (SocieteNom, SocieteSiret, SocieteTva);
+        if (string.IsNullOrEmpty(nom)) return ("", "", "");
         string siret = string.IsNullOrWhiteSpace(ent?.siret) ? "" : RegleAbonnement.SiretLisible(ent.siret);
-        string tva = FactureEn16931.TvaIntra(SocieteLocataire.Siren(ent?.siret));   // « FR28717220883 » ou vide
+        string tva = FactureEn16931.TvaIntra(SocieteLocataire.Siren(ent?.siret));   // « FR27552032534 » ou vide
         return (nom, siret, tva == "" ? "" : $"FR {tva.Substring(2, 2)} {tva.Substring(4, 3)} {tva.Substring(7, 3)} {tva.Substring(10)}");
     }
 

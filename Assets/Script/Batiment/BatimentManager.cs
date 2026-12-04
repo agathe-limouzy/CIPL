@@ -517,7 +517,7 @@ public class BatimentManager : MonoBehaviour
         if (DossiersDonnees.MemeDossier(ancien, nouveau)) return null;
         return Directory.Exists(DossiersDonnees.DossierLocataire(nomBat, ancien)) && DossierAvecFichiers(DossiersDonnees.DossierLocataire(nomBat, nouveau))
             ? $"« {ancien} » n'est pas cédé à « {nouveau} » : un dossier « {DossiersDonnees.NomDossier(nouveau)} » existe déjà dans « {nomBat} ». "
-              + $"Rangez ses documents dans celui de « {DossiersDonnees.NomDossier(ancien)} », supprimez-le, puis rouvrez CIPL : la cession se fera alors."
+              + $"Rangez ses documents dans celui de « {DossiersDonnees.NomDossier(ancien)} », supprimez-le, puis rouvrez {Marque.Nom} : la cession se fera alors."
             : null;
     }
 

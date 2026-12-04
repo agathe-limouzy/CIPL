@@ -27,13 +27,13 @@ Deno.serve(async (req) => {
     const etat = q.get("state") ?? "", code = q.get("code") ?? "";
     if (q.get("error"))
       return page(`Activation annulée dans Super PDP (${q.get("error")}${q.get("error_description") ? " : " + q.get("error_description") : ""}). `
-        + "Rien n'est relié : revenez dans CIPL pour recommencer.");
+        + "Rien n'est relié : revenez dans Cilapp pour recommencer.");
 
     // Revue 16c (D1-14) : le « state » est consommé en UNE requête (delete … returning) : deux appels simultanés ne passent pas tous deux.
     const { data: demande } = await service.from("plateformes_demandes").delete().eq("etat", etat).select().maybeSingle();
-    if (!demande || !code) return page("Lien d'activation inconnu ou déjà utilisé : recommencez « Activer » depuis CIPL.", 400);
+    if (!demande || !code) return page("Lien d'activation inconnu ou déjà utilisé : recommencez « Activer » depuis Cilapp.", 400);
     if (Date.now() - new Date(demande.cree_le).getTime() > 3600_000)
-      return page("Lien d'activation expiré (plus d'une heure) : recommencez « Activer » depuis CIPL.", 400);
+      return page("Lien d'activation expiré (plus d'une heure) : recommencez « Activer » depuis Cilapp.", 400);
 
     const r = await fetch(`${API}/oauth2/token`, {
       method: "POST",
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.refresh_token)
-      return page(`Super PDP n'a pas donné l'autorisation : ${d.error_description ?? d.error ?? `HTTP ${r.status}`}. Recommencez « Activer » depuis CIPL.`, 400);
+      return page(`Super PDP n'a pas donné l'autorisation : ${d.error_description ?? d.error ?? `HTTP ${r.status}`}. Recommencez « Activer » depuis Cilapp.`, 400);
 
     const s = await fetch(`${API}/v1.beta/oauth2_sessions/me`, { headers: { Authorization: `Bearer ${d.access_token}` } })
       .then((x) => x.json()).catch(() => ({}));
@@ -54,9 +54,9 @@ Deno.serve(async (req) => {
       expire_le: new Date(Date.now() + (d.expires_in ?? 3600) * 1000).toISOString(), maj_le: new Date().toISOString(),
     });
     if (error) throw error;
-    return page("C'est fait : la SCI est reliée à Super PDP. Vous pouvez fermer cet onglet et revenir dans CIPL.");
+    return page("C'est fait : la SCI est reliée à Super PDP. Vous pouvez fermer cet onglet et revenir dans Cilapp.");
   } catch (e) {
     console.error("[facture-electronique-retour]", e);   // revue 16c, D1-14 : le détail reste dans le journal, pas dans la page
-    return page("Erreur du serveur de CIPL : recommencez « Activer » depuis CIPL ; si cela se répète, signalez-le au support.", 500);
+    return page("Erreur du serveur de Cilapp : recommencez « Activer » depuis Cilapp ; si cela se répète, signalez-le au support.", 500);
   }
 });

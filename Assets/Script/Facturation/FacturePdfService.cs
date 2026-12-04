@@ -38,8 +38,9 @@ public static class FacturePdfService
     public const string MensuelDefaut =
         "Suite à votre demande, le montant mensuel à régler est de : {montant}";
 
-    /// Lieu d'émission (« {lieu}, le {date} »). Réglage d'entreprise, sans remplacement par facture. La valeur d'usine est
-    /// celle des Réglages d'avant le multi-entreprise (la ville de CIPL) ; une entreprise inscrite ou ajoutée part sans ville
+    /// Lieu d'émission (« {lieu}, le {date} »). Réglage d'entreprise, sans remplacement par facture. L'ANCIENNE valeur d'usine,
+    /// celle des Réglages d'avant le multi-entreprise (la ville de CIPL) : vide d'usine depuis le 03/12, elle ne sert plus qu'à
+    /// GeoCodingService.VilleDeRepli ; une entreprise inscrite ou ajoutée part sans ville
     /// quand elle est inconnue (RegleInscription), et un lieu vide imprime la date seule (Revue 17, D3-01 reste, 09/11).
     public const string LieuDefaut = "St Marcel Paulel";
 
@@ -517,21 +518,18 @@ public static class FacturePdfService
         return RunEdge(BuildRegulHtml(d), ScreenshotArgs(pngPath, width, height, scale), pngPath, out error);
     }
 
-    // Image vide (1 × 1 transparente) : sans logo, ni image cassée ni texte « GROUPE CIPL » à sa place.
+    // Image vide (1 × 1 transparente) : sans logo, ni image cassée ni texte à sa place.
     const string AucunLogo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
-    // Logo à placer sur la facture : celui du Réglage s'il est défini, sinon aucun
-    // (`sansLogo`) ou le logo CIPL par défaut (StreamingAssets/logo_cipl.png). Retourné en data-URI.
+    // Logo à placer sur la facture : celui du Réglage s'il est défini, sinon aucun (décision du 03/12, « Le logo sort
+    // de l'application » : plus de logo de repli, celui de la société familiale n'est plus livré). Retourné en data-URI.
     static string LogoDataUri()
     {
         try
         {
             // Relatif depuis l'étape 6b (Réglages partagés par un Drive), absolu avant.
-            string custom = ReglageService.Current != null ? DossiersDonnees.VersAbsolu(ReglageService.Current.logoPath) : null;
-            bool perso = !string.IsNullOrEmpty(custom) && File.Exists(custom);
-            if (!perso && ReglageService.Current?.sansLogo == true) return AucunLogo;
-            string path = perso ? custom : Path.Combine(Application.streamingAssetsPath, "logo_cipl.png");
-            if (!File.Exists(path)) return AucunLogo;
+            string path = ReglageService.Current != null ? DossiersDonnees.VersAbsolu(ReglageService.Current.logoPath) : null;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return AucunLogo;
             byte[] bytes = File.ReadAllBytes(path);
             string ext = Path.GetExtension(path).ToLowerInvariant();
             string mime = ext == ".jpg" || ext == ".jpeg" ? "image/jpeg"
@@ -558,7 +556,7 @@ public static class FacturePdfService
         };
 
     public const string SansNavigateurMac =
-        "Pour créer les PDF des factures sur Mac, CIPL a besoin de Google Chrome ou de Microsoft Edge (gratuits). " +
+        "Pour créer les PDF des factures sur Mac, " + Marque.Nom + " a besoin de Google Chrome ou de Microsoft Edge (gratuits). " +
         "Installez l'un des deux (google.com/chrome), puis recommencez.";
 
     static string FindEdge()

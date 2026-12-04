@@ -16,7 +16,7 @@ public class MiseAJour : MonoBehaviour
 {
     /// Le dépôt public qui ne contient que les installeurs (décision du 26/10).
     public const string Depot = "https://github.com/agathe-limouzy/CIPL-installation";
-    public const string Installeur = "CIPL-installation.exe", Exe = "CIPL.exe", ZipMac = "CIPL-mac.zip";
+    public const string Installeur = "Cilapp-installation.exe", Exe = "CIPL.exe", ZipMac = "Cilapp-mac.zip";
     /// Les fichiers de la dernière version publiée (GitHub suit « latest » tout seul).
     public const string Publiee = Depot + "/releases/latest/download/";
 
@@ -99,7 +99,7 @@ public class MiseAJour : MonoBehaviour
         if (RegleVersion.MiseAJourEchouee(visee, Application.version))
             ConfirmDialog.Erreur(RegleVersion.TexteEchec(visee, Application.version));
         else
-            UndoToast.Instance.ShowInfo($"CIPL est à jour : version {Application.version}.");
+            UndoToast.Instance.ShowInfo($"{Marque.Nom} est à jour : version {Application.version}.");
     }
 
     /// `fenetre` faux : relit seulement version.json (Derniere), sans ouvrir de fenêtre.

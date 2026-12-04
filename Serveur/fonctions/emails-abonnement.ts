@@ -101,26 +101,26 @@ const base64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().enco
 function message(sorte: string, ents: string, date: string): { objet: string; paragraphes: string[] } | null {
   switch (sorte) {
     case "essai_j7": return {
-      objet: `Votre essai CIPL se termine dans ${joursRestants(date)} jours`,
+      objet: `Votre essai Cilapp se termine dans ${joursRestants(date)} jours`,
       paragraphes: [
-        `L'essai gratuit de CIPL pour ${ents} se termine le ${jour(date)}. Pour continuer à saisir et envoyer vos factures sans interruption, choisissez votre abonnement dans CIPL : Réglages › Abonnement (mensuel ou annuel, une licence par personne et par entreprise).`,
-        `Sans abonnement, CIPL passera en lecture seule le ${jour(date, 1)} : vos données resteront consultables et exportables.`,
+        `L'essai gratuit de Cilapp pour ${ents} se termine le ${jour(date)}. Pour continuer à saisir et envoyer vos factures sans interruption, choisissez votre abonnement dans Cilapp : Réglages › Abonnement (mensuel ou annuel, une licence par personne et par entreprise).`,
+        `Sans abonnement, Cilapp passera en lecture seule le ${jour(date, 1)} : vos données resteront consultables et exportables.`,
       ] };
     case "essai_j1": return {
-      objet: "Votre essai CIPL se termine demain",
-      paragraphes: [`L'essai gratuit de CIPL pour ${ents} se termine demain, le ${jour(date)}. Choisissez votre abonnement dans Réglages › Abonnement pour ne pas passer en lecture seule.`] };
+      objet: "Votre essai Cilapp se termine demain",
+      paragraphes: [`L'essai gratuit de Cilapp pour ${ents} se termine demain, le ${jour(date)}. Choisissez votre abonnement dans Réglages › Abonnement pour ne pas passer en lecture seule.`] };
     case "essai_fin": return {
-      objet: "Votre essai CIPL est terminé",
-      paragraphes: [`L'essai gratuit de CIPL pour ${ents} est terminé : CIPL est maintenant en lecture seule pour tout le groupe. Rien n'est perdu : choisissez votre abonnement dans Réglages › Abonnement, et la saisie et l'envoi des factures reprennent aussitôt.`] };
+      objet: "Votre essai Cilapp est terminé",
+      paragraphes: [`L'essai gratuit de Cilapp pour ${ents} est terminé : Cilapp est maintenant en lecture seule pour tout le groupe. Rien n'est perdu : choisissez votre abonnement dans Réglages › Abonnement, et la saisie et l'envoi des factures reprennent aussitôt.`] };
     case "resiliation": return {
-      objet: "Votre résiliation CIPL est enregistrée",
+      objet: "Votre résiliation Cilapp est enregistrée",
       paragraphes: [
-        `La résiliation de votre abonnement CIPL est enregistrée. Il reste actif jusqu'au ${jour(date)}, puis CIPL passera en lecture seule.`,
+        `La résiliation de votre abonnement Cilapp est enregistrée. Il reste actif jusqu'au ${jour(date)}, puis Cilapp passera en lecture seule.`,
         `Vous avez changé d'avis ? « Reprendre l'abonnement » dans Réglages › Abonnement, jusqu'à cette date. Pensez à exporter vos données (Réglages › Entreprise › Exporter toutes les données).`,
       ] };
     case "abonnement_fin": return {
-      objet: "Votre abonnement CIPL est terminé",
-      paragraphes: [`Votre abonnement CIPL a pris fin le ${jour(date)} : CIPL est en lecture seule pour tout le groupe. Vos données restent consultables et exportables ; pour reprendre, choisissez un abonnement dans Réglages › Abonnement.`] };
+      objet: "Votre abonnement Cilapp est terminé",
+      paragraphes: [`Votre abonnement Cilapp a pris fin le ${jour(date)} : Cilapp est en lecture seule pour tout le groupe. Vos données restent consultables et exportables ; pour reprendre, choisissez un abonnement dans Réglages › Abonnement.`] };
     default: return null;
   }
 }
@@ -138,9 +138,9 @@ async function envoyer(smtp: SMTPClient, groupe: string, sorte: string, date: st
     if (e2) throw e2;
     const m = message(sorte, liste(d.entreprises ?? []), date)!;
     for (const a of d.admins ?? []) {
-      const lignes = [`Bonjour ${a.nom},`, ...m.paragraphes, "L'équipe CIPL"];
+      const lignes = [`Bonjour ${a.nom},`, ...m.paragraphes, "L'équipe Cilapp"];
       await smtp.send({
-        from: `CIPL <${GMAIL}>`, to: a.email, subject: m.objet,
+        from: `Cilapp <${GMAIL}>`, to: a.email, subject: m.objet,
         mimeContent: [
           { mimeType: 'text/plain; charset="utf-8"', transferEncoding: "base64", content: base64(lignes.join("\r\n\r\n")) },
           { mimeType: 'text/html; charset="utf-8"', transferEncoding: "base64", content: base64(lignes.map((l) => `<p>${echapper(l)}</p>`).join("\r\n")) },
